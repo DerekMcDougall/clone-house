@@ -1535,7 +1535,8 @@ describe('GameStore - Property-Based Tests', () => {
               // Update expected popularity for next turn
               const partyGuests = store.party();
               const turnPopularity = partyGuests.reduce((sum, g) => sum + g.properties.popularityValue, 0);
-              expectedPopularity += turnPopularity;
+              // Capped at the popularity maximum of 65
+              expectedPopularity = Math.min(65, expectedPopularity + turnPopularity);
               
               // Advance from PARTY to next turn (this SHOULD change popularity)
               store.advancePhase();
@@ -1709,11 +1710,8 @@ describe('GameStore - Property-Based Tests', () => {
               const partyGuests = store.party();
               const expectedPopularityChange = partyGuests.reduce((sum, g) => sum + g.properties.popularityValue, 0);
               
-              // Update expected accumulated popularity with non-negative constraint
-              expectedAccumulatedPopularity = Math.max(
-                0,
-                expectedAccumulatedPopularity + expectedPopularityChange
-              );
+              // Update expected accumulated popularity, kept between 0 and the maximum of 65
+              expectedAccumulatedPopularity = Math.min(65, Math.max(0, expectedAccumulatedPopularity + expectedPopularityChange));
               
               // Advance from PARTY phase (this triggers popularity calculation)
               store.advancePhase();
@@ -1771,7 +1769,8 @@ describe('GameStore - Property-Based Tests', () => {
               // Update expected popularity based on actual party composition
               const partyGuests = store.party();
               const turnPopularity = partyGuests.reduce((sum, g) => sum + g.properties.popularityValue, 0);
-              expectedPopularity += turnPopularity;
+              // Capped at the popularity maximum of 65
+              expectedPopularity = Math.min(65, expectedPopularity + turnPopularity);
               
               // Advance from PARTY phase
               store.advancePhase();
@@ -1916,7 +1915,8 @@ describe('GameStore - Property-Based Tests', () => {
                 }
                 const partyGuests = store.party();
                 const turnPopularity = partyGuests.reduce((sum, g) => sum + g.properties.popularityValue, 0);
-                expectedPopularity += turnPopularity;
+                // Capped at the popularity maximum of 65
+                expectedPopularity = Math.min(65, expectedPopularity + turnPopularity);
               }
               // If isEmpty is true, don't invite any guests
               
@@ -4363,6 +4363,8 @@ describe('GameStore - Shop Buy Guests Property Tests', () => {
               const result = store.purchaseGuest('MONKEY');
               expect(result.success).toBe(true);
             }
+            // Start the party from 0 so its total stays under the popularity maximum
+            patchState(unprotected(store), { popularity: 0 });
 
             // Step 4: Advance to PARTY phase (deck is shuffled during init,
             // Monkeys were appended to deck during purchase)
@@ -4975,10 +4977,12 @@ describe('GameStore - Star Guests & Winning Property Tests', () => {
 
           const rawMoney = money + sumOf(party, 'moneyValue');
           const deficit = Math.max(0, -rawMoney);
-          const expectedPopularity = Math.max(0, Math.max(0, popularity + sumOf(party, 'popularityValue')) - deficit * 7);
+          // Popularity is capped at 65 before the money penalty; money is capped at 30
+          const capped = Math.min(65, Math.max(0, popularity + sumOf(party, 'popularityValue')));
+          const expectedPopularity = Math.max(0, capped - deficit * 7);
 
           expect(store.isVictory()).toBe(false);
-          expect(store.money()).toBe(Math.max(0, rawMoney));
+          expect(store.money()).toBe(Math.min(30, Math.max(0, rawMoney)));
           expect(store.popularity()).toBe(expectedPopularity);
           expect(store.party()).toEqual([]);
           expect(store.deck()).toHaveLength(guestCount);
@@ -5136,16 +5140,17 @@ describe('GameStore - Star Guests & Winning Property Tests', () => {
           const party = makeParty(types);
           const expectedSum = (key: keyof Guest['properties']) =>
             types.reduce((sum, t) => sum + GUEST_TYPE_DEFAULTS[t][key], 0);
-          patchState(unprotected(store), { currentPhase: GamePhase.PARTY, party, popularity: 1000, money: 1000 });
+          patchState(unprotected(store), { currentPhase: GamePhase.PARTY, party, popularity: 20, money: 15 });
 
           expect(store.trouble()).toBe(expectedSum('troubleValue'));
           expect(store.partyTroubleLimitModifier()).toBe(expectedSum('peaceValue'));
           expect(store.stars()).toBe(expectedSum('starValue'));
 
-          // At most 3 stars, so ending the party settles normally
+          // At most 3 stars, so ending the party settles normally. Money can't drop below 0
+          // from 15, but can pass its maximum of 30.
           store.advancePhase();
-          expect(store.popularity()).toBe(1000 + expectedSum('popularityValue'));
-          expect(store.money()).toBe(1000 + expectedSum('moneyValue'));
+          expect(store.popularity()).toBe(20 + expectedSum('popularityValue'));
+          expect(store.money()).toBe(Math.min(30, 15 + expectedSum('moneyValue')));
         }
       ),
       { numRuns: 100 }

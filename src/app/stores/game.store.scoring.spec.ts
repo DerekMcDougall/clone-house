@@ -12,12 +12,15 @@ import { registerTestGuestType, testGuest } from '../../testing/guests';
 const ICON = [{ symbol: '🧪', label: 'Test bonus' }];
 const NO_PROPERTIES: GuestProperties = { popularityValue: 0, troubleValue: 0, moneyValue: 0, peaceValue: 0, starValue: 0 };
 
-// The existing floor and penalty: popularity and money at 0 or above, 7 popularity per point
-// of money below 0
+// The floor, maximums and penalty: popularity between 0 and 65 and money between 0 and 30,
+// with 7 popularity per point of money below 0 taken after popularity is capped
 const settle = (popularity: number, money: number) => ({
-  popularity: Math.max(0, Math.max(0, popularity) - Math.max(0, -money) * 7),
-  money: Math.max(0, money)
+  popularity: Math.max(0, Math.min(65, Math.max(0, popularity)) - Math.max(0, -money) * 7),
+  money: Math.min(30, Math.max(0, money))
 });
+
+// Starting money near 0, so the penalty comes up, or near the maximum, so the cap does
+const arbStartingMoney = fc.oneof(fc.nat(4), fc.integer({ min: 25, max: 30 }));
 
 /**
  * Scoring with bonuses: normal amounts are settled first, then every guest's score effects
@@ -137,6 +140,65 @@ describe('GameStore - Scoring Bonuses', () => {
     expect(store.popularity()).toBe(4);
   });
 
+  describe('Resource limits', () => {
+    it('should start a game with maximums of 65 popularity and 30 money', () => {
+      store.initializeGame();
+      expect(store.maxPopularity()).toBe(65);
+      expect(store.maxMoney()).toBe(30);
+
+      patchState(unprotected(store), { maxPopularity: 10, maxMoney: 5 });
+      store.resetGame();
+      expect(store.maxPopularity()).toBe(65);
+      expect(store.maxMoney()).toBe(30);
+    });
+
+    it('should cap popularity and money from normal scoring, dropping what goes over', () => {
+      startParty([testGuest('MONKEY', 'Bubbles'), testGuest('GANGSTER', 'Tony')], { popularity: 63, money: 28 });
+
+      store.advancePhase();
+
+      // 63 + 4 popularity and 28 + 4 money
+      expect(store.popularity()).toBe(65);
+      expect(store.money()).toBe(30);
+    });
+
+    it('should take the money penalty from the capped popularity', () => {
+      startParty([testGuest('CATERER', 'Wolfgang'), testGuest('MONKEY', 'Bubbles')], { popularity: 62, money: 0 });
+
+      store.advancePhase();
+
+      // 62 + 8 is 5 over, so 65; then 1 money short costs 7
+      expect(store.popularity()).toBe(58);
+      expect(store.money()).toBe(0);
+    });
+
+    it('should not credit popularity over the maximum in one step to a later step', () => {
+      const debt = bonusType('TEST_DEBT', { resource: 'money', amount: -1 });
+      startParty([testGuest('MONKEY', 'Bubbles'), testGuest(debt, 'Debt')], { popularity: 63, money: 0 });
+
+      store.advancePhase();
+
+      // Normal: 67 → 65. Own bonuses: 1 money short costs 7, taken from 65
+      expect(store.popularity()).toBe(58);
+    });
+
+    it('should cap own and group bonuses', () => {
+      const flat = bonusType('TEST_FLAT', { amount: 10 });
+      startParty([testGuest(flat, 'Flat')], { popularity: 60 });
+      store.advancePhase();
+      expect(store.popularity()).toBe(65);
+
+      const pays = bonusType('TEST_PAYS', { resource: 'money', amount: 5 });
+      startParty([testGuest(pays, 'Pays')], { money: 29 });
+      store.advancePhase();
+      expect(store.money()).toBe(30);
+
+      startParty([testGuest('DANCER', 'Fred'), testGuest('DANCER', 'Carlton')], { popularity: 63 });
+      store.advancePhase();
+      expect(store.popularity()).toBe(65);
+    });
+  });
+
   describe('Group bonuses', () => {
     // A test type with a group bonus: `amounts` by how many of its guests are in the party
     const groupType = (id: string, amounts: number[], { resource = 'popularity', properties = {} as Partial<GuestProperties> } = {}): GuestType =>
@@ -215,11 +277,12 @@ describe('GameStore - Scoring Bonuses', () => {
 
     it('should settle normal amounts, own bonuses and group bonuses in turn, one group bonus per type', () => {
       // Feature: group-scoring-bonuses, Property 2: Three Settled Steps, One Group Bonus per Type
+      // Feature: resource-limits, Property 2: Scoring Matches the Capped Settle
       fc.assert(
         fc.property(
           fc.array(fc.nat(5), { minLength: 1, maxLength: 8 }),
-          fc.nat(20),
-          fc.nat(4),
+          fc.nat(65),
+          arbStartingMoney,
           (picks, popularity, money) => {
             resetGuestTypesForTesting();
             const types = [
@@ -423,12 +486,13 @@ describe('GameStore - Scoring Bonuses', () => {
 
     it('should settle normal amounts, then add every bonus and settle again', () => {
       // Feature: scoring-bonuses, Property 2: Scoring Is Normal Amounts Plus Bonuses
+      // Feature: resource-limits, Property 2: Scoring Matches the Capped Settle
       fc.assert(
         fc.property(
           fc.array(fc.nat(12), { minLength: 1, maxLength: 7 }),
           fc.nat(2),
-          fc.nat(30),
-          fc.nat(5),
+          fc.nat(65),
+          arbStartingMoney,
           (picks, extraSpace, popularity, money) => {
             resetGuestTypesForTesting();
             const types = [...registerBonusTypes(), ...plainTypes];
@@ -449,6 +513,11 @@ describe('GameStore - Scoring Bonuses', () => {
             store.advancePhase();
 
             expect({ popularity: store.popularity(), money: store.money() }).toEqual(expected);
+            // Feature: resource-limits, Property 1: Settled Totals Stay in Range
+            expect(store.popularity()).toBeGreaterThanOrEqual(0);
+            expect(store.popularity()).toBeLessThanOrEqual(store.maxPopularity());
+            expect(store.money()).toBeGreaterThanOrEqual(0);
+            expect(store.money()).toBeLessThanOrEqual(store.maxMoney());
           }
         ),
         { numRuns: 100 }

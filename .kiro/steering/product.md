@@ -22,13 +22,15 @@ When a party ends normally:
 
 ## Resources
 
-- **Popularity**: earned from parties; buys guests. It can't go below 0.
-- **Money**: earned from parties; buys house expansions. It can't go below 0. Each point it would drop below 0 costs 7 popularity instead.
+- **Popularity**: earned from parties; buys guests. It stays between 0 and 65.
+- **Money**: earned from parties; buys house expansions. It stays between 0 and 30. Each point it would drop below 0 costs 7 popularity instead.
 - **Trouble**: counted only during a party. Exceeding the trouble limit (base 2) busts the party.
 - **Peace**: counted only during a party. Each point raises the trouble limit by 1.
 - **Stars**: counted only during a party. 4 at the end of a party wins.
 
 Guests can grant negative popularity or money; those amounts are subtracted when the party is scored. Scoring bonuses come after the money penalty is applied, so bonus money can't cover a shortfall from the guests' normal money, and group bonus money can't cover one from own bonuses.
+
+The totals are settled after each scoring step: popularity and money above their maximums are set to the maximum, then the money penalty is taken from popularity. So points over the maximum are lost and can't absorb a penalty or carry into a later step. The status pane shows each total out of its maximum.
 
 ## The House
 

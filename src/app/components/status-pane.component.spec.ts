@@ -349,7 +349,7 @@ describe('StatusPaneComponent', () => {
       
       const popularityCount = fixture.nativeElement.querySelector('.popularity-count');
       expect(popularityCount).toBeTruthy();
-      expect(popularityCount.textContent.trim()).toBe('0');
+      expect(popularityCount.textContent.trim()).toBe('0 / 65');
     });
 
     it('should display popularity before money before turns remaining in DOM', () => {
@@ -378,10 +378,10 @@ describe('StatusPaneComponent', () => {
       
       expect(store.popularity()).toBe(0);
       const popularityCount = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityCount.textContent.trim()).toBe('0');
+      expect(popularityCount.textContent.trim()).toBe('0 / 65');
     });
 
-    it('should render with large popularity value', () => {
+    it('should stop at the popularity maximum after many parties', () => {
       store.initializeGame();
       
       // Raise capacity and trouble limit so we can invite many guests per turn without a bust
@@ -411,10 +411,36 @@ describe('StatusPaneComponent', () => {
       
       fixture.detectChanges();
       
-      // After 11 complete party phases with 10 guests each: popularity depends on guest types
-      expect(store.popularity()).toBeGreaterThan(50);
+      // 11 parties of all 10 starting guests earn 12 popularity each, well past the maximum
+      expect(store.popularity()).toBe(65);
       const popularityCount = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityCount.textContent.trim()).toBe(store.popularity().toString());
+      expect(popularityCount.textContent.trim()).toBe('65 / 65');
+    });
+  });
+
+  describe('Maximums', () => {
+    const counts = () => ({
+      popularity: fixture.nativeElement.querySelector('.popularity-count').textContent.trim(),
+      money: fixture.nativeElement.querySelector('.money-count').textContent.trim()
+    });
+
+    it('should show popularity and money out of their maximums in both phases', () => {
+      store.initializeGame();
+      patchState(unprotected(store), { popularity: 12, money: 7 });
+      fixture.detectChanges();
+      expect(counts()).toEqual({ popularity: '12 / 65', money: '7 / 30' });
+
+      store.advancePhase();
+      fixture.detectChanges();
+      expect(store.currentPhase()).toBe(GamePhase.PARTY);
+      expect(counts()).toEqual({ popularity: '12 / 65', money: '7 / 30' });
+    });
+
+    it('should show the maximums from the store', () => {
+      store.initializeGame();
+      patchState(unprotected(store), { popularity: 3, money: 2, maxPopularity: 40, maxMoney: 20 });
+      fixture.detectChanges();
+      expect(counts()).toEqual({ popularity: '3 / 40', money: '2 / 20' });
     });
   });
 
@@ -425,7 +451,7 @@ describe('StatusPaneComponent', () => {
       
       const moneyCount = fixture.nativeElement.querySelector('.money-count');
       expect(moneyCount).toBeTruthy();
-      expect(moneyCount.textContent.trim()).toBe('0');
+      expect(moneyCount.textContent.trim()).toBe('0 / 30');
     });
 
     it('should display money between popularity and turns remaining in DOM order', () => {

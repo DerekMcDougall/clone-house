@@ -1667,7 +1667,7 @@ describe('Popularity Resource System Integration Tests', () => {
       
       // Check initial display
       let popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityDisplay.textContent.trim()).toBe('0');
+      expect(popularityDisplay.textContent.trim()).toBe('0 / 65');
       
       const phaseButton = fixture.nativeElement.querySelector('.phase-button');
       
@@ -1683,7 +1683,7 @@ describe('Popularity Resource System Integration Tests', () => {
       
       // Popularity display should still show 0 (not calculated yet)
       popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityDisplay.textContent.trim()).toBe('0');
+      expect(popularityDisplay.textContent.trim()).toBe('0 / 65');
       
       const turn1Pop = store.party().reduce((sum, g) => sum + g.properties.popularityValue, 0);
       
@@ -1692,7 +1692,7 @@ describe('Popularity Resource System Integration Tests', () => {
       
       // Popularity display should now show turn 1 popularity
       popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityDisplay.textContent.trim()).toBe(turn1Pop.toString());
+      expect(popularityDisplay.textContent.trim()).toBe(`${turn1Pop} / 65`);
       
       // Turn 2: Invite 2 guests
       phaseButton.click(); // Move to Party phase
@@ -1700,7 +1700,7 @@ describe('Popularity Resource System Integration Tests', () => {
       
       // Display should still show turn 1 popularity
       popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityDisplay.textContent.trim()).toBe(turn1Pop.toString());
+      expect(popularityDisplay.textContent.trim()).toBe(`${turn1Pop} / 65`);
       
       const inviteButton2 = fixture.nativeElement.querySelector('.invite-button');
       inviteButton2.click();
@@ -1714,7 +1714,7 @@ describe('Popularity Resource System Integration Tests', () => {
       
       // Popularity display should now show accumulated popularity
       popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityDisplay.textContent.trim()).toBe((turn1Pop + turn2Pop).toString());
+      expect(popularityDisplay.textContent.trim()).toBe(`${turn1Pop + turn2Pop} / 65`);
     });
 
     it('should update popularity display when game is reset', () => {
@@ -1743,7 +1743,7 @@ describe('Popularity Resource System Integration Tests', () => {
       let popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
       const popValue = store.popularity();
       expect(popValue).toBeGreaterThan(0);
-      expect(popularityDisplay.textContent.trim()).toBe(popValue.toString());
+      expect(popularityDisplay.textContent.trim()).toBe(`${popValue} / 65`);
       
       // Reset game
       store.resetGame();
@@ -1751,7 +1751,7 @@ describe('Popularity Resource System Integration Tests', () => {
       
       // Verify popularity display shows 0
       popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityDisplay.textContent.trim()).toBe('0');
+      expect(popularityDisplay.textContent.trim()).toBe('0 / 65');
     });
   });
 

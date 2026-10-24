@@ -60,14 +60,20 @@ class EffectContextImpl implements EffectContext {
 }
 
 const MONEY_DEFICIT_PENALTY_RATE = 7;
+const DEFAULT_MAX_POPULARITY = 65;
+const DEFAULT_MAX_MONEY = 30;
 
-// Keeps popularity and money at 0 or above. Each point money would go below 0 costs
-// MONEY_DEFICIT_PENALTY_RATE popularity instead.
-const settle = (popularity: number, money: number): { popularity: number; money: number } => {
+type Resources = { popularity: number; money: number };
+
+// Keeps popularity and money between 0 and their maximums. Each point money would go below
+// 0 costs MONEY_DEFICIT_PENALTY_RATE popularity instead, taken after popularity is capped,
+// so points over the maximum can't absorb the penalty.
+const settle = (popularity: number, money: number, max: Resources): Resources => {
   const moneyDeficit = Math.max(0, -money);
+  const capped = Math.min(max.popularity, Math.max(0, popularity));
   return {
-    popularity: Math.max(0, Math.max(0, popularity) - moneyDeficit * MONEY_DEFICIT_PENALTY_RATE),
-    money: Math.max(0, money)
+    popularity: Math.max(0, capped - moneyDeficit * MONEY_DEFICIT_PENALTY_RATE),
+    money: Math.min(max.money, Math.max(0, money))
   };
 };
 
@@ -142,6 +148,9 @@ export interface GameStoreState extends GameState {
   bustPartySnapshot: Guest[];
   shopInventory: ShopInventoryEntry[];
   houseCapacity: number;
+  // The most popularity and money the player can hold
+  maxPopularity: number;
+  maxMoney: number;
   expansionsPurchased: number;
   showHouseFullMessage: boolean;
   isOverflowShutdown: boolean;
@@ -168,6 +177,8 @@ const initialState: GameStoreState = {
   bustPartySnapshot: [],
   shopInventory: [],
   houseCapacity: 5,
+  maxPopularity: DEFAULT_MAX_POPULARITY,
+  maxMoney: DEFAULT_MAX_MONEY,
   expansionsPurchased: 0,
   showHouseFullMessage: false,
   isOverflowShutdown: false,
@@ -505,6 +516,8 @@ export const GameStore = signalStore(
           bustPartySnapshot: [],
           shopInventory,
           houseCapacity: 5,
+          maxPopularity: DEFAULT_MAX_POPULARITY,
+          maxMoney: DEFAULT_MAX_MONEY,
           expansionsPurchased: 0,
           showHouseFullMessage: false,
           isOverflowShutdown: false,
@@ -564,9 +577,11 @@ export const GameStore = signalStore(
           }
 
           // Step 1: Settle the party guests' popularity and money
+          const max = { popularity: store.maxPopularity(), money: store.maxMoney() };
           const scored = settle(
             store.popularity() + calculatePopularityChange(),
-            store.money() + calculateMoneyChange()
+            store.money() + calculateMoneyChange(),
+            max
           );
 
           // Step 2: Add every guest's own scoring bonuses to the settled totals, then settle
@@ -576,14 +591,14 @@ export const GameStore = signalStore(
             store.deck(), store.party(), store.discard(), scored.popularity, scored.money, store.houseCapacity()
           );
           scoreOwnBonuses(ctx, store.party());
-          const withOwn = settle(ctx.getPopularity(), ctx.getMoney());
+          const withOwn = settle(ctx.getPopularity(), ctx.getMoney(), max);
 
           // Step 3: Add each type's group bonus once, then settle again, so group bonus money
           // can't cover a shortfall from step 2 either
           ctx.setPopularity(withOwn.popularity);
           ctx.setMoney(withOwn.money);
           scoreGroupBonuses(ctx, store.party());
-          patchState(store, settle(ctx.getPopularity(), ctx.getMoney()));
+          patchState(store, settle(ctx.getPopularity(), ctx.getMoney(), max));
 
           // Step 4: Return both party guests and discard pile to deck, then shuffle
           const party = store.party();
