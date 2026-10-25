@@ -77,6 +77,20 @@ const settle = (popularity: number, money: number, max: Resources): Resources =>
   };
 };
 
+// The popularity and money `guests` grant in normal scoring, with gains and losses apart,
+// since scoring applies them at different steps
+const guestAmounts = (guests: readonly Guest[]) => {
+  const total = (values: number[]) => values.reduce((sum, v) => sum + v, 0);
+  const popularity = guests.map(g => g.properties.popularityValue);
+  const money = guests.map(g => g.properties.moneyValue);
+  return {
+    popularityGained: total(popularity.filter(v => v > 0)),
+    popularityLost: total(popularity.filter(v => v < 0)),
+    moneyGained: total(money.filter(v => v > 0)),
+    moneyLost: total(money.filter(v => v < 0))
+  };
+};
+
 // Runs every effect of `guest` with the given trigger, in the type's effect order.
 const runTriggered = (ctx: EffectContext, guest: Guest, trigger: Trigger): void => {
   for (const effect of getGuestType(guest.type).effects ?? []) {
@@ -285,20 +299,6 @@ export const GameStore = signalStore(
     // Will be used to determine if Buy phase should be skipped based on game conditions
     const shouldSkipBuyPhase = (): boolean => {
       return false;
-    };
-
-    // Private method to calculate popularity change from current party
-    const calculatePopularityChange = (): number => {
-      const party = store.party();
-      return party.reduce((sum, guest) => {
-        return sum + guest.properties.popularityValue;
-      }, 0);
-    };
-
-    // Private method to calculate money change from current party
-    const calculateMoneyChange = (): number => {
-      const party = store.party();
-      return party.reduce((sum, guest) => sum + guest.properties.moneyValue, 0);
     };
 
 
@@ -580,29 +580,33 @@ export const GameStore = signalStore(
             return;
           }
 
-          // Step 1: Settle the party guests' popularity and money
-          const scored = settleTotals(
-            store.popularity() + calculatePopularityChange(),
-            store.money() + calculateMoneyChange()
-          );
+          // Score the party in a fixed order, settling after each step, so a cap or the money
+          // penalty takes effect before the next step. Every bonus is worked out from the
+          // finished party.
+          const guests = guestAmounts(store.party());
+          const bonuses = (score: (ctx: EffectContext) => void): Resources => {
+            const ctx = new EffectContextImpl(store.deck(), store.party(), store.discard(), 0, 0, store.houseCapacity());
+            score(ctx);
+            return { popularity: ctx.getPopularity(), money: ctx.getMoney() };
+          };
+          const group = bonuses(ctx => scoreGroupBonuses(ctx, store.party()));
+          const own = bonuses(ctx => scoreOwnBonuses(ctx, store.party()));
+          const steps: Resources[] = [
+            { popularity: guests.popularityGained, money: 0 },
+            { popularity: guests.popularityLost, money: 0 },
+            { popularity: 0, money: guests.moneyGained },
+            { popularity: 0, money: group.money },
+            { popularity: 0, money: own.money },
+            { popularity: 0, money: guests.moneyLost },
+            { popularity: group.popularity, money: 0 },
+            { popularity: own.popularity, money: 0 }
+          ];
+          patchState(store, steps.reduce(
+            (totals, step) => settleTotals(totals.popularity + step.popularity, totals.money + step.money),
+            { popularity: store.popularity(), money: store.money() }
+          ));
 
-          // Step 2: Add every guest's own scoring bonuses to the settled totals, then settle
-          // again, so bonus money can't cover a shortfall from step 1. Every bonus sees the
-          // same party.
-          const ctx = new EffectContextImpl(
-            store.deck(), store.party(), store.discard(), scored.popularity, scored.money, store.houseCapacity()
-          );
-          scoreOwnBonuses(ctx, store.party());
-          const withOwn = settleTotals(ctx.getPopularity(), ctx.getMoney());
-
-          // Step 3: Add each type's group bonus once, then settle again, so group bonus money
-          // can't cover a shortfall from step 2 either
-          ctx.setPopularity(withOwn.popularity);
-          ctx.setMoney(withOwn.money);
-          scoreGroupBonuses(ctx, store.party());
-          patchState(store, settleTotals(ctx.getPopularity(), ctx.getMoney()));
-
-          // Step 4: Return both party guests and discard pile to deck, then shuffle
+          // Return both party guests and discard pile to deck, then shuffle
           const party = store.party();
           const currentDiscard = store.discard();
           const currentDeck = store.deck();
@@ -615,7 +619,7 @@ export const GameStore = signalStore(
             discard: [],
           });
 
-          // Step 5: Advance turn or complete game
+          // Advance turn or complete game
           if (currentTurn === totalTurns) {
             patchState(store, { isGameComplete: true });
           } else {

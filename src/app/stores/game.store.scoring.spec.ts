@@ -8,25 +8,19 @@ import { Guest, GuestProperties, GuestType } from '../models/guest.model';
 import { resetGuestTypesForTesting } from '../models/guest-type-registry';
 import { GameStore } from './game.store';
 import { customEntrance, registerTestGuestType, testGuest } from '../../testing/guests';
+import { expectedScore } from '../../testing/scoring';
 
 const ICON = [{ symbol: '🧪', label: 'Test bonus' }];
 const NO_PROPERTIES: GuestProperties = { popularityValue: 0, troubleValue: 0, moneyValue: 0, peaceValue: 0, starValue: 0 };
-
-// The floor, maximums and penalty: popularity between 0 and 65 and money between 0 and 30,
-// with 7 popularity per point of money below 0 taken after popularity is capped
-const settle = (popularity: number, money: number) => ({
-  popularity: Math.max(0, Math.min(65, Math.max(0, popularity)) - Math.max(0, -money) * 7),
-  money: Math.min(30, Math.max(0, money))
-});
 
 // Starting money near 0, so the penalty comes up, or near the maximum, so the cap does
 const arbStartingMoney = fc.oneof(fc.nat(4), fc.integer({ min: 25, max: 30 }));
 
 /**
- * Scoring with bonuses: normal amounts are settled first, then every guest's score effects
- * are added and settled again.
+ * Scoring with bonuses: guests' amounts and bonuses are applied in the scoring order, with the
+ * totals settled after each step.
  *
- * **Validates: scoring-bonuses Requirements 1.4, 3**
+ * **Validates: scoring-bonuses Requirements 1.4, 3; resource-limits Requirement 3**
  */
 describe('GameStore - Scoring Bonuses', () => {
   let store: InstanceType<typeof GameStore>;
@@ -84,16 +78,16 @@ describe('GameStore - Scoring Bonuses', () => {
     expect(store.money()).toBe(2);
   });
 
-  it('should not let bonus money cover a shortfall from normal scoring', () => {
+  it('should let bonus money cover guests\' money losses', () => {
     const comedian = registerTestGuestType({ id: 'TEST_COSTLY', properties: { ...NO_PROPERTIES, moneyValue: -1 } });
     const bartender = bonusType('TEST_PAYS', { resource: 'money', amount: 2 });
     startParty([testGuest(comedian, 'Jerry'), testGuest(bartender, 'Sam')], { popularity: 10, money: 0 });
 
     store.advancePhase();
 
-    // Normal: money -1 → 0, costing 7 popularity. Then the bonus adds 2 money.
-    expect(store.popularity()).toBe(3);
-    expect(store.money()).toBe(2);
+    // The bonus's 2 money comes before the guest's -1, so there's no penalty
+    expect(store.popularity()).toBe(10);
+    expect(store.money()).toBe(1);
   });
 
   it('should settle again after bonuses, so a negative bonus can cost popularity', () => {
@@ -178,7 +172,7 @@ describe('GameStore - Scoring Bonuses', () => {
 
       store.advancePhase();
 
-      // Normal: 67 → 65. Own bonuses: 1 money short costs 7, taken from 65
+      // Guests' popularity: 67 → 65. The money bonus: 1 money short costs 7, taken from 65
       expect(store.popularity()).toBe(58);
     });
 
@@ -233,6 +227,29 @@ describe('GameStore - Scoring Bonuses', () => {
     });
   });
 
+  describe('Scoring order', () => {
+    it('should cap guests\' popularity gains before taking their losses', () => {
+      startParty([testGuest('MONKEY', 'Bubbles'), testGuest('TICKET_TAKER', 'Stub')], { popularity: 63, money: 0 });
+
+      store.advancePhase();
+
+      // 63 + 4 → 65, then the Ticket Taker's -1
+      expect(store.popularity()).toBe(64);
+      expect(store.money()).toBe(2);
+    });
+
+    it('should add popularity bonuses after the money penalty', () => {
+      const type = bonusType('TEST_FLAT', { amount: 5 }, { moneyValue: -1 });
+      startParty([testGuest(type, 'Flat')], { popularity: 65, money: 0 });
+
+      store.advancePhase();
+
+      // 1 money short costs 7, taking 65 to 58; then the bonus adds 5
+      expect(store.popularity()).toBe(63);
+      expect(store.money()).toBe(0);
+    });
+  });
+
   describe('Group bonuses', () => {
     // A test type with a group bonus: `amounts` by how many of its guests are in the party
     const groupType = (id: string, amounts: number[], { resource = 'popularity', properties = {} as Partial<GuestProperties> } = {}): GuestType =>
@@ -277,16 +294,37 @@ describe('GameStore - Scoring Bonuses', () => {
       expect(store.popularity()).toBe(9);
     });
 
-    it('should not let group bonus money cover a shortfall from own bonuses', () => {
-      const own = bonusType('TEST_DEBT', { resource: 'money', amount: -1 });
-      const group = groupType('TEST_PAYS', [3], { resource: 'money' });
-      startParty([testGuest(own, 'Debt'), testGuest(group, 'Pays')], { popularity: 10, money: 0 });
+    it('should apply group money bonuses before own money bonuses', () => {
+      const own = bonusType('TEST_PAYS', { resource: 'money', amount: 3 });
+      const group = groupType('TEST_GROUP_DEBT', [-1], { resource: 'money' });
+      startParty([testGuest(own, 'Pays'), testGuest(group, 'Debt')], { popularity: 10, money: 0 });
 
       store.advancePhase();
 
-      // Own bonuses: money -1 → 0, costing 7 popularity. Then the group bonus adds 3 money.
+      // Group: money -1 → 0, costing 7 popularity. Then the own bonus adds 3 money.
       expect(store.popularity()).toBe(3);
       expect(store.money()).toBe(3);
+    });
+
+    it('should apply group money bonuses after guests\' money gains', () => {
+      const group = groupType('TEST_GROUP_DEBT', [-2], { resource: 'money' });
+      startParty([testGuest('GANGSTER', 'Tony'), testGuest(group, 'Debt')], { money: 28 });
+
+      store.advancePhase();
+
+      // 28 + 4 → 30, then the group bonus's -2
+      expect(store.money()).toBe(28);
+    });
+
+    it('should apply group popularity bonuses before own popularity bonuses', () => {
+      const own = bonusType('TEST_LOSS', { amount: -3 });
+      const group = groupType('TEST_GROUP', [5]);
+      startParty([testGuest(own, 'Loss'), testGuest(group, 'G')], { popularity: 63 });
+
+      store.advancePhase();
+
+      // Group: 68 → 65. Then the own bonus takes 3.
+      expect(store.popularity()).toBe(62);
     });
 
     it('should run no group bonuses on a bust, a win or an entrance', () => {
@@ -309,12 +347,12 @@ describe('GameStore - Scoring Bonuses', () => {
       expect(store.popularity()).toBe(4);
     });
 
-    it('should settle normal amounts, own bonuses and group bonuses in turn, one group bonus per type', () => {
-      // Feature: group-scoring-bonuses, Property 2: Three Settled Steps, One Group Bonus per Type
-      // Feature: resource-limits, Property 2: Scoring Matches the Capped Settle
+    it('should score in the scoring order, one group bonus per type', () => {
+      // Feature: group-scoring-bonuses, Property 2: One Group Bonus per Type
+      // Feature: resource-limits, Property 2: Scoring Follows the Scoring Order
       fc.assert(
         fc.property(
-          fc.array(fc.nat(5), { minLength: 1, maxLength: 8 }),
+          fc.array(fc.nat(7), { minLength: 1, maxLength: 8 }),
           fc.nat(65),
           arbStartingMoney,
           (picks, popularity, money) => {
@@ -324,8 +362,10 @@ describe('GameStore - Scoring Bonuses', () => {
               groupType('TEST_GROUP_MONEY', [2, -3], { resource: 'money' }),
               bonusType('TEST_OWN', { amount: 2 }, { moneyValue: -1 }),
               bonusType('TEST_OWN_DEBT', { resource: 'money', amount: -1 }),
+              bonusType('TEST_OWN_LOSS', { amount: -3 }),
               'OLD_FRIEND',
-              'RICH_PAL'
+              'RICH_PAL',
+              'TICKET_TAKER'
             ];
             const tables: Record<string, { resource: 'popularity' | 'money'; amounts: number[] }> = {
               TEST_SQUARES: { resource: 'popularity', amounts: [1, 4, 9, 16] },
@@ -334,13 +374,8 @@ describe('GameStore - Scoring Bonuses', () => {
             const party = picks.map((p, i) => testGuest(types[p], `Guest ${i}`));
             startParty(party, { popularity, money, capacity: 10 });
 
-            const normal = settle(
-              popularity + party.reduce((sum, g) => sum + g.properties.popularityValue, 0),
-              money + party.reduce((sum, g) => sum + g.properties.moneyValue, 0)
-            );
-            const ownPopularity = 2 * party.filter(g => g.type === 'TEST_OWN').length;
-            const ownMoney = -party.filter(g => g.type === 'TEST_OWN_DEBT').length;
-            const withOwn = settle(normal.popularity + ownPopularity, normal.money + ownMoney);
+            const count = (type: string) => party.filter(g => g.type === type).length;
+            const own = { popularity: 2 * count('TEST_OWN') - 3 * count('TEST_OWN_LOSS'), money: -count('TEST_OWN_DEBT') };
             let groupPopularity = 0;
             let groupMoney = 0;
             for (const [type, { resource, amounts }] of Object.entries(tables)) {
@@ -349,7 +384,8 @@ describe('GameStore - Scoring Bonuses', () => {
               if (resource === 'popularity') groupPopularity += bonus;
               else groupMoney += bonus;
             }
-            const expected = settle(withOwn.popularity + groupPopularity, withOwn.money + groupMoney);
+            const group = { popularity: groupPopularity, money: groupMoney };
+            const expected = expectedScore({ popularity, money }, party, { group, own });
 
             store.advancePhase();
 
@@ -518,9 +554,9 @@ describe('GameStore - Scoring Bonuses', () => {
       }
     };
 
-    it('should settle normal amounts, then add every bonus and settle again', () => {
+    it('should apply guests\' amounts and every bonus in the scoring order', () => {
       // Feature: scoring-bonuses, Property 2: Scoring Is Normal Amounts Plus Bonuses
-      // Feature: resource-limits, Property 2: Scoring Matches the Capped Settle
+      // Feature: resource-limits, Property 2: Scoring Follows the Scoring Order
       fc.assert(
         fc.property(
           fc.array(fc.nat(12), { minLength: 1, maxLength: 7 }),
@@ -534,15 +570,12 @@ describe('GameStore - Scoring Bonuses', () => {
             const capacity = party.length + extraSpace;
             startParty(party, { popularity, money, capacity });
 
-            const normal = settle(
-              popularity + party.reduce((sum, g) => sum + g.properties.popularityValue, 0),
-              money + party.reduce((sum, g) => sum + g.properties.moneyValue, 0)
-            );
             const bonuses = party.map(g => expectedBonus(g.type, party, capacity));
-            const expected = settle(
-              normal.popularity + bonuses.reduce((sum, b) => sum + b.popularity, 0),
-              normal.money + bonuses.reduce((sum, b) => sum + b.money, 0)
-            );
+            const own = {
+              popularity: bonuses.reduce((sum, b) => sum + b.popularity, 0),
+              money: bonuses.reduce((sum, b) => sum + b.money, 0)
+            };
+            const expected = expectedScore({ popularity, money }, party, { own });
 
             store.advancePhase();
 

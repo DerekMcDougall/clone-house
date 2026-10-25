@@ -11,6 +11,7 @@ import { GameStore, ShopInventoryEntry } from './game.store';
 import { customEntrance, registerTestGuestType, testGuest } from '../../testing/guests';
 import { isChoosingBan, pickBan, pickedBan, startBanSelection } from '../../testing/ban';
 import { arbGuestNames, arbGuestTypeDefinition } from '../../testing/guest-type-arbitraries';
+import { expectedScore } from '../../testing/scoring';
 
 /**
  * Property-Based Tests for GameStore
@@ -4686,10 +4687,10 @@ describe('GameStore - Shop Buy Guests Property Tests', () => {
           // advancePhase from PARTY adds popularityChange and moneyChange to current values
           store.advancePhase();
 
-          // Popularity and money start at 0, so after advancePhase they equal the party contributions
-          // (Math.max(0, 0 + change) — all values are non-negative so no clamping)
+          // Popularity and money start at 0 and every value is non-negative, so after advancePhase
+          // they equal the party contributions, with money capped at its maximum of 30
           expect(store.popularity()).toBe(expectedPopularity);
-          expect(store.money()).toBe(expectedMoney);
+          expect(store.money()).toBe(Math.min(30, expectedMoney));
 
           store.resetGame();
         }),
@@ -4884,9 +4885,6 @@ describe('GameStore - Star Guests & Winning Property Tests', () => {
   const makeParty = (types: GuestType[], prefix = 'G'): Guest[] =>
     types.map((type, i) => testGuest(type, `${prefix}${i}-${type}`));
 
-  const sumOf = (guests: Guest[], key: keyof Guest['properties']): number =>
-    guests.reduce((sum, g) => sum + g.properties[key], 0);
-
   beforeEach(() => {
     TestBed.configureTestingModule({});
     store = TestBed.inject(GameStore);
@@ -4975,15 +4973,11 @@ describe('GameStore - Star Guests & Winning Property Tests', () => {
 
           store.advancePhase();
 
-          const rawMoney = money + sumOf(party, 'moneyValue');
-          const deficit = Math.max(0, -rawMoney);
-          // Popularity is capped at 65 before the money penalty; money is capped at 30
-          const capped = Math.min(65, Math.max(0, popularity + sumOf(party, 'popularityValue')));
-          const expectedPopularity = Math.max(0, capped - deficit * 7);
+          const expected = expectedScore({ popularity, money }, party);
 
           expect(store.isVictory()).toBe(false);
-          expect(store.money()).toBe(Math.min(30, Math.max(0, rawMoney)));
-          expect(store.popularity()).toBe(expectedPopularity);
+          expect(store.money()).toBe(expected.money);
+          expect(store.popularity()).toBe(expected.popularity);
           expect(store.party()).toEqual([]);
           expect(store.deck()).toHaveLength(guestCount);
           if (totalTurns === 1) {
