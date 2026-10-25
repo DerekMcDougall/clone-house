@@ -3627,7 +3627,7 @@ describe('GameStore - Shop Buy Guests Property Tests', () => {
     it('should deduct exactly the cost from popularity on success', () => {
       // Feature: shop-buy-guests, Property 2: Popularity Deduction Equals Cost on Successful Purchase
       const typeArb = fc.constantFrom(...purchasableTypes);
-      const popularityArb = fc.integer({ min: 3, max: 200 });
+      const popularityArb = fc.integer({ min: 3, max: 65 });
 
       fc.assert(
         fc.property(typeArb, popularityArb, (type, popularity) => {
@@ -4066,7 +4066,7 @@ describe('GameStore - Shop Buy Guests Property Tests', () => {
         fc.property(
           fc.integer({ min: 0, max: 28 }).chain((expansionsPurchased) => {
             const cost = Math.min(expansionsPurchased + 2, 12);
-            return fc.integer({ min: cost, max: cost + 100 }).map((money) => ({
+            return fc.integer({ min: cost, max: 30 }).map((money) => ({
               expansionsPurchased,
               money
             }));
@@ -4268,13 +4268,13 @@ describe('GameStore - Shop Buy Guests Property Tests', () => {
       fc.assert(
         fc.property(
           fc.integer({ min: 0, max: 3 }),
-          fc.integer({ min: 3, max: 200 }),
+          fc.integer({ min: 3, max: 65 }),
           (prePurchaseCount, popularity) => {
             // Step 1: Initialize game (gives 4 Monkeys in shop)
             store.initializeGame();
 
             // Step 2: Set popularity high enough for all purchases
-            patchState(unprotected(store), { popularity: 100 });
+            patchState(unprotected(store), { popularity: 65 });
 
             // Step 3: Perform pre-purchases to reduce stock (0-3 times)
             for (let i = 0; i < prePurchaseCount; i++) {
@@ -5101,7 +5101,8 @@ describe('GameStore - Star Guests & Winning Property Tests', () => {
     fc.assert(
       fc.property(
         fc.constantFrom(...STAR_TYPES),
-        fc.integer({ min: 0, max: 100 }),
+        // Up to the popularity maximum: 65 is 15 over the dearest star
+        fc.integer({ min: 0, max: 15 }),
         (type, extraPopularity) => {
           store.initializeGame();
           const cost = GUEST_TYPE_COSTS[type]!;

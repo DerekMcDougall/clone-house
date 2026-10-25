@@ -7,7 +7,7 @@ import { GamePhase } from '../models';
 import { Guest, GuestProperties, GuestType } from '../models/guest.model';
 import { resetGuestTypesForTesting } from '../models/guest-type-registry';
 import { GameStore } from './game.store';
-import { registerTestGuestType, testGuest } from '../../testing/guests';
+import { customEntrance, registerTestGuestType, testGuest } from '../../testing/guests';
 
 const ICON = [{ symbol: '🧪', label: 'Test bonus' }];
 const NO_PROPERTIES: GuestProperties = { popularityValue: 0, troubleValue: 0, moneyValue: 0, peaceValue: 0, starValue: 0 };
@@ -196,6 +196,40 @@ describe('GameStore - Scoring Bonuses', () => {
       startParty([testGuest('DANCER', 'Fred'), testGuest('DANCER', 'Carlton')], { popularity: 63 });
       store.advancePhase();
       expect(store.popularity()).toBe(65);
+    });
+
+    // Entrance effects that change popularity or money, written in code
+    const adjusts = (id: string, popularity: number, money: number): GuestType =>
+      registerTestGuestType({
+        id,
+        effects: customEntrance(ctx => {
+          ctx.setPopularity(ctx.getPopularity() + popularity);
+          ctx.setMoney(ctx.getMoney() + money);
+        })
+      });
+
+    it('should cap popularity and money from an entrance effect at once', () => {
+      const generous = adjusts('TEST_GENEROUS', 10, 10);
+      const costly = adjusts('TEST_COSTLY_ENTRANCE', -5, 0);
+      startParty([], { popularity: 60, money: 25, deck: [testGuest(generous, 'Gen'), testGuest(costly, 'Cost')] });
+
+      store.inviteGuest();
+      expect(store.popularity()).toBe(65);
+      expect(store.money()).toBe(30);
+
+      // Taken from the capped 65, with no credit for the 5 over
+      store.inviteGuest();
+      expect(store.popularity()).toBe(60);
+    });
+
+    it('should turn money an entrance effect takes below 0 into the popularity penalty', () => {
+      const taker = adjusts('TEST_TAKER', 0, -2);
+      startParty([], { popularity: 20, money: 1, deck: [testGuest(taker, 'Taker')] });
+
+      store.inviteGuest();
+
+      expect(store.money()).toBe(0);
+      expect(store.popularity()).toBe(13);
     });
   });
 

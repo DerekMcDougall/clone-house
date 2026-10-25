@@ -17,6 +17,10 @@ Add the maximums to state and cap in `settle`, then show them in the status pane
     - **Property 1: Settled Totals Stay in Range** — **Validates: Requirements 1.3, 1.6**
     - **Property 2: Scoring Matches the Capped Settle** — **Validates: Requirements 1.3, 1.4, 1.6, 1.7**
   - [x] 1.5 Fix existing tests that now go over a maximum
+  - [x] 1.6 Add `settleTotals` and route every write of popularity or money through it: scoring, the effect queue's commit, purchases
+    - _Requirements: 1.8_
+  - [x] 1.7 Store tests with test-only entrance effects; keep purchase tests' starting totals within the maximums
+    - _Requirements: 1.8_
 
 - [x] 2. Checkpoint — Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.

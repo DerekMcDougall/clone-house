@@ -15,7 +15,7 @@ The status pane shows each maximum beside the current value, like the trouble li
 - **The cap is applied wherever the floor is.** Today popularity and money are floored at 0 when the totals are settled, after each scoring step. The cap is applied at the same points. Within a step, the guests' amounts are added together first, as now, so the order of guests in the party doesn't change the result.
 - **Popularity is capped before the money penalty.** Settling caps popularity, then takes off 7 per point of money below 0, then floors the result at 0. This is what gives "no credit" for points over the maximum.
 - **Money over the maximum is lost.** It isn't converted into popularity or anything else.
-- **Only scoring can raise popularity or money today.** Buying only spends them, and no entrance effect changes them. So settling is the only place the cap is needed now.
+- **Every write of popularity or money is settled.** Only scoring raises them today, but effects will. So the store settles each time it writes them: after each scoring step, after each effect in the queue, and after a purchase. An effect that takes money below 0 therefore costs popularity at once, as in scoring.
 
 ## Glossary
 
@@ -39,6 +39,7 @@ The status pane shows each maximum beside the current value, like the trouble li
 5. Money above its maximum SHALL be dropped, with nothing in exchange
 6. Each scoring step SHALL settle as it does today, so a step that goes over a maximum is capped before the next step's amounts are added
 7. Totals at or below their maximums SHALL settle exactly as before
+8. THE Game_Store SHALL settle popularity and money whenever it changes them, including after each effect in the effect queue and after a purchase, so neither is ever outside its range
 
 ### Requirement 2: Showing the Maximums
 

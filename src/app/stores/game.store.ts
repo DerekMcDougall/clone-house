@@ -323,6 +323,11 @@ export const GameStore = signalStore(
       });
     };
 
+    // Settles popularity and money against this game's maximums. Every write of popularity
+    // or money goes through it, so neither ever leaves its range.
+    const settleTotals = (popularity: number, money: number): Resources =>
+      settle(popularity, money, { popularity: store.maxPopularity(), money: store.maxMoney() });
+
     // Read-only view of the game, for working out a choice's options
     const view: GameStateView = {
       getDeck: () => store.deck(),
@@ -416,8 +421,7 @@ export const GameStore = signalStore(
           deck: ctx.getDeck(),
           party: ctx.getParty(),
           discard: ctx.getDiscard(),
-          popularity: ctx.getPopularity(),
-          money: ctx.getMoney()
+          ...settleTotals(ctx.getPopularity(), ctx.getMoney())
         });
 
         // A guest with entrance effects who just arrived is checked for trouble after their
@@ -577,11 +581,9 @@ export const GameStore = signalStore(
           }
 
           // Step 1: Settle the party guests' popularity and money
-          const max = { popularity: store.maxPopularity(), money: store.maxMoney() };
-          const scored = settle(
+          const scored = settleTotals(
             store.popularity() + calculatePopularityChange(),
-            store.money() + calculateMoneyChange(),
-            max
+            store.money() + calculateMoneyChange()
           );
 
           // Step 2: Add every guest's own scoring bonuses to the settled totals, then settle
@@ -591,14 +593,14 @@ export const GameStore = signalStore(
             store.deck(), store.party(), store.discard(), scored.popularity, scored.money, store.houseCapacity()
           );
           scoreOwnBonuses(ctx, store.party());
-          const withOwn = settle(ctx.getPopularity(), ctx.getMoney(), max);
+          const withOwn = settleTotals(ctx.getPopularity(), ctx.getMoney());
 
           // Step 3: Add each type's group bonus once, then settle again, so group bonus money
           // can't cover a shortfall from step 2 either
           ctx.setPopularity(withOwn.popularity);
           ctx.setMoney(withOwn.money);
           scoreGroupBonuses(ctx, store.party());
-          patchState(store, settle(ctx.getPopularity(), ctx.getMoney(), max));
+          patchState(store, settleTotals(ctx.getPopularity(), ctx.getMoney()));
 
           // Step 4: Return both party guests and discard pile to deck, then shuffle
           const party = store.party();
@@ -725,7 +727,7 @@ export const GameStore = signalStore(
         patchState(store, {
           shopInventory: updatedInventory,
           deck: updatedDeck,
-          popularity: currentPopularity - cost
+          ...settleTotals(currentPopularity - cost, store.money())
         });
 
         return { success: true, guestType: type };
@@ -759,7 +761,7 @@ export const GameStore = signalStore(
         patchState(store, {
           houseCapacity: store.houseCapacity() + 1,
           expansionsPurchased: purchased + 1,
-          money: currentMoney - cost
+          ...settleTotals(store.popularity(), currentMoney - cost)
         });
 
         return { success: true };

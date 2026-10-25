@@ -30,7 +30,7 @@ When a party ends normally:
 
 Guests can grant negative popularity or money; those amounts are subtracted when the party is scored. Scoring bonuses come after the money penalty is applied, so bonus money can't cover a shortfall from the guests' normal money, and group bonus money can't cover one from own bonuses.
 
-The totals are settled after each scoring step: popularity and money above their maximums are set to the maximum, then the money penalty is taken from popularity. So points over the maximum are lost and can't absorb a penalty or carry into a later step. The status pane shows each total out of its maximum.
+The totals are settled whenever they change: after each scoring step, each effect and each purchase. Popularity and money above their maximums are set to the maximum, then the money penalty is taken from popularity. So points over the maximum are lost and can't absorb a penalty or carry into a later step. The status pane shows each total out of its maximum.
 
 ## The House
 

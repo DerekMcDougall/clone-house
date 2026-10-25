@@ -1991,17 +1991,16 @@ describe('Star Guests & Winning Integration Test', () => {
   it('should win after ending a party with four star guests and return home on Victory', async () => {
     const navigateSpy = vi.spyOn(router, 'navigate');
     fixture.detectChanges(); // ngOnInit → initializeGame()
-    patchState(unprotected(store), { popularity: 200 });
-    fixture.detectChanges();
-
     const element = fixture.nativeElement as HTMLElement;
 
-    // Buy four Aliens (40 popularity each)
+    // Buy four Aliens (40 popularity each), refilling popularity to its maximum before each
     for (let i = 0; i < 4; i++) {
+      patchState(unprotected(store), { popularity: 65 });
+      fixture.detectChanges();
       (element.querySelector('.shop-card[aria-label="Buy Alien"]') as HTMLButtonElement).click();
       fixture.detectChanges();
+      expect(store.popularity()).toBe(25);
     }
-    expect(store.popularity()).toBe(40);
     expect(store.deck().filter(g => g.type === 'ALIEN')).toHaveLength(4);
 
     // Start the party

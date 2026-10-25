@@ -8,7 +8,7 @@ Add `maxPopularity` and `maxMoney` to the store's state, pass them to `settle`, 
 
 1. **Maximums in state, not constants**: The trouble limit (`baseTroubleLimit`) and house size (`houseCapacity`) already live in state, set by `initializeGame`. The maximums go beside them. A later feature can set them from the game setup or change them during a game without touching scoring.
 
-2. **One place to cap**: Every scoring step already ends in `settle`, and nothing else raises popularity or money. Capping in `settle` covers every step, and its placement before the money penalty gives the "no credit" rule. If an entrance effect ever changes popularity or money, the queue's commit should settle too; that's for the feature that adds one.
+2. **One place to cap, used by every write**: `settle` caps, and its placement before the money penalty gives the "no credit" rule. The store's `settleTotals` settles against the game's maximums, and every write of popularity or money goes through it: each scoring step, the effect queue's commit after each effect, and both purchases. Only scoring raises the totals today, but effects will, and they're capped at once when they do.
 
 3. **The cap is applied to the step's total**: Within a step, guests' amounts are summed and then settled, as the floor is today. Capping after each guest instead would make the result depend on party order, and would treat the cap differently from the floor.
 
@@ -19,7 +19,9 @@ Add `maxPopularity` and `maxMoney` to the store's state, pass them to `settle`, 
 ```
 stores/game.store.ts
 ├── GameStoreState, initialState, initializeGame: + maxPopularity: 65, maxMoney: 30
-└── settle(popularity, money, limits): cap, then penalty, then floor
+├── settle(popularity, money, limits): cap, then penalty, then floor
+└── settleTotals: settle against the store's maximums; used by advancePhase, runQueue's
+    commit, purchaseGuest and purchaseExpansion
 
 components/status-pane.component.html
 └── popularity and money shown as "{value} / {maximum}"
@@ -44,7 +46,11 @@ const settle = (popularity: number, money: number, max: { popularity: number; mo
 };
 ```
 
-`advancePhase` passes `{ popularity: store.maxPopularity(), money: store.maxMoney() }` to each of its three `settle` calls.
+```typescript
+// In withMethods: every write of popularity or money goes through this
+const settleTotals = (popularity: number, money: number): Resources =>
+  settle(popularity, money, { popularity: store.maxPopularity(), money: store.maxMoney() });
+```
 
 ## Correctness Properties
 
@@ -63,6 +69,7 @@ const settle = (popularity: number, money: number, max: { popularity: number; mo
 ## Testing Strategy
 
 - Store unit tests: popularity and money capped by normal scoring; the scratchpad example (popularity 5 over, then a money penalty taken from 65); money over 30 dropped; a cap in step 1 not credited to step 2; the maximums set by `initializeGame` and `resetGame`
+- Store unit tests with test-only entrance effects: capped at once, a later effect taking from the cap, money below 0 costing popularity
 - Update the existing `settle` model in `game.store.scoring.spec.ts` to cap, so the scoring property tests cover the cap; widen their starting totals and party sizes so some runs go over
 - Check existing tests whose totals go above 65 or 30 and adjust them where the cap now applies
 - Status pane unit tests: `x / 65` and `y / 30` in both phases
