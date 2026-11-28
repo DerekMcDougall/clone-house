@@ -369,8 +369,8 @@ describe('PhaseContentComponent', () => {
       const compiled = fixture.nativeElement as HTMLElement;
       const shopCards = compiled.querySelectorAll('.shop-card');
 
-      // Should have 28 purchasable guest types (including the 7 star types) + 1 Expand House card = 29
-      expect(shopCards.length).toBe(29);
+      // Should have 31 purchasable guest types (including the 7 star types) + 1 Expand House card = 32
+      expect(shopCards.length).toBe(32);
     });
 
     it('should show type labels on shop cards', () => {
@@ -779,8 +779,8 @@ describe('PhaseContentComponent', () => {
       const headers = compiled.querySelectorAll('.shop-card .card-header');
 
       expect(Array.from(headers, h => h.textContent?.trim())).toEqual([
-        'Old Friend', 'Monkey', 'Rich Pal', 'Hippy', 'Introvert', 'Ticket Taker', 'Caterer', 'Comedian', 'Mascot',
-        'Mr. Popular', 'Rock Star', 'Werewolf', 'Gangster', 'Cute Dog', 'Dancer', 'Gambler', 'Writer', 'Auctioneer',
+        'Old Friend', 'Monkey', 'Rich Pal', 'Hippy', 'Introvert', 'Ticket Taker', 'Caterer', 'Cheerleader', 'Comedian',
+        'Grillmaster', 'Mascot', 'Mr. Popular', 'Rock Star', 'Werewolf', 'Athlete', 'Gangster', 'Cute Dog', 'Dancer', 'Gambler', 'Writer', 'Auctioneer',
         'Bartender', 'Celebrity', 'Climber', 'Dinosaur', 'Dragon', 'Mermaid', 'Alien', 'Unicorn', 'Leprechaun',
         'Superhero', 'Expand House'
       ]);
@@ -1132,6 +1132,25 @@ describe('PhaseContentComponent - Victory and Star Guests', () => {
       expect(card.querySelector('.shop-price')?.textContent?.trim()).toBe('Price: 7');
     });
 
+    it('shows each guest action type with its action icon, values and price', () => {
+      // guest-actions Requirements 4.5, 5.4, 6.1, 7.1–7.3
+      const cases: [string, string, string, string | null, string | null, string][] = [
+        ['Grillmaster', '↶', 'Shuffles the party into the deck when used', '2', null, 'Price: 5'],
+        ['Athlete', '↶', 'Shuffles the party into the deck when used', '1', '$1', 'Price: 6'],
+        ['Cheerleader', 'A', 'Restores the party\'s other actions when used', '1', null, 'Price: 5']
+      ];
+      for (const [label, symbol, iconLabel, popularity, money, price] of cases) {
+        const card = shopCard(label);
+        const icons = Array.from(card.querySelectorAll('.guest-icons [role="img"]'));
+        expect(icons.map(i => i.textContent?.trim())).toEqual([symbol]);
+        expect(icons[0].getAttribute('aria-label')).toBe(iconLabel);
+        expect(card.querySelector('.guest-popularity .guest-value')?.textContent?.trim() ?? null).toBe(popularity);
+        expect(card.querySelector('.guest-money .guest-value')?.textContent?.trim() ?? null).toBe(money);
+        expect(card.querySelector('.shop-price')?.textContent?.trim()).toBe(price);
+      }
+      expect(shopCard('Cheerleader').querySelector('.guest-icons [role="img"]')!.classList.contains('bold')).toBe(true);
+    });
+
     it('shows the Mascot\'s O in bold and the Writer\'s X in bold gold', () => {
       // scoring-bonuses Requirements 5.2
       const icon = (label: string) => shopCard(label).querySelector<HTMLElement>('.guest-icons [role="img"]')!;
@@ -1195,5 +1214,88 @@ describe('PhaseContentComponent - Runtime Guest Types', () => {
     const card = compiled.querySelector('[aria-label="Buy Party Planner"]');
     expect(card).toBeTruthy();
     expect(card?.querySelector('.card-header')?.textContent?.trim()).toBe('Party Planner');
+  });
+});
+
+describe('PhaseContentComponent - Guest Actions', () => {
+  // guest-actions Requirement 6
+  let fixture: ComponentFixture<PhaseContentComponent>;
+  let gameStore: InstanceType<typeof GameStore>;
+  let shuffler: string;
+
+  beforeEach(async () => {
+    shuffler = registerTestGuestType({
+      id: 'TEST_SHUFFLER', label: 'Shuffler', effects: [{ trigger: 'activated', action: { kind: 'reshuffleParty' } }]
+    });
+    await TestBed.configureTestingModule({ imports: [PhaseContentComponent] }).compileComponents();
+    fixture = TestBed.createComponent(PhaseContentComponent);
+    gameStore = TestBed.inject(GameStore);
+    gameStore.initializeGame();
+    fixture.componentInstance.phase = GamePhase.PARTY;
+  });
+
+  afterEach(() => {
+    gameStore.resetGame();
+    resetGuestTypesForTesting();
+  });
+
+  const showParty = (party: Guest[], state: Record<string, unknown> = {}): HTMLElement => {
+    patchState(unprotected(gameStore), { currentPhase: GamePhase.PARTY, party, deck: [], ...state });
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+  const actionIcon = (root: ParentNode) =>
+    root.querySelector('.guest-icons [aria-label="Shuffles the party into the deck when used"]');
+
+  it('makes a card with an available action a button named after the action and the guest', () => {
+    const hank = testGuest(shuffler, 'Hank');
+    const compiled = showParty([hank, testGuest('OLD_FRIEND', 'Colin')]);
+
+    const buttons = compiled.querySelectorAll('.action-card-button');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].getAttribute('aria-label')).toBe('Shuffles the party into the deck when used (Hank)');
+    expect(actionIcon(buttons[0])).toBeTruthy();
+  });
+
+  it('uses the action when the card is clicked', () => {
+    const hank = testGuest(shuffler, 'Hank');
+    const compiled = showParty([hank, testGuest('OLD_FRIEND', 'Colin')]);
+
+    (compiled.querySelector('.action-card-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(gameStore.party()).toEqual([]);
+    expect(gameStore.deck()).toHaveLength(2);
+    expect(compiled.querySelectorAll('.guest-card')).toHaveLength(0);
+  });
+
+  it('hides the icon and the button once the action is used', () => {
+    const compiled = showParty([{ ...testGuest(shuffler, 'Hank'), actionUsed: true }]);
+    expect(compiled.querySelector('.action-card-button')).toBeNull();
+    expect(compiled.querySelector('.guest-card')).toBeTruthy();
+    expect(actionIcon(compiled)).toBeNull();
+  });
+
+  it('keeps the icon but not the button while the action is blocked', () => {
+    const hank = testGuest(shuffler, 'Hank');
+    const compiled = showParty([hank], {
+      choice: { source: 'effect', prompt: 'Pick', options: [], selectedOptionId: null, resume: () => {} }
+    });
+    expect(compiled.querySelector('.action-card-button')).toBeNull();
+    expect(actionIcon(compiled)).toBeTruthy();
+
+    (compiled.querySelector('.guest-card') as HTMLElement).click();
+    expect(gameStore.party()).toEqual([hank]);
+  });
+
+  it('shows the icon on choice panel cards without making them action buttons', () => {
+    const hank = testGuest(shuffler, 'Hank');
+    const compiled = showParty([hank], {
+      choice: { source: 'effect', prompt: 'Pick', options: [{ id: hank.id, label: 'Hank', guest: hank }], selectedOptionId: null, resume: () => {} }
+    });
+    const option = compiled.querySelector('.choice-option-button');
+    expect(option).toBeTruthy();
+    expect(actionIcon(option!)).toBeTruthy();
+    expect(option!.querySelector('.action-card-button')).toBeNull();
   });
 });

@@ -11,9 +11,11 @@ import { formatMoney, getGuestDetails, GuestDetails, GuestProperties, GuestType 
 export class GuestDetailsComponent {
   @Input({ required: true }) type!: GuestType;
   @Input({ required: true }) properties!: GuestProperties;
+  // Whether this guest has used its action; a used action's icon isn't shown
+  @Input() actionUsed = false;
 
   protected get details(): GuestDetails {
-    return getGuestDetails(this.type, this.properties);
+    return getGuestDetails(this.type, this.properties, this.actionUsed);
   }
 
   protected get money(): string | null {

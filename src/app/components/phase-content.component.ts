@@ -1,7 +1,8 @@
 import { Component, Input, inject, signal } from '@angular/core';
 import { GamePhase } from '../models';
-import { formatMoney, GuestType } from '../models/guest.model';
-import { getGuestType, guestTypeLabel } from '../models/guest-type-registry';
+import { getActionKind } from '../models/action-kinds';
+import { formatMoney, Guest, GuestType } from '../models/guest.model';
+import { getGuestType, guestTypeAction, guestTypeLabel } from '../models/guest-type-registry';
 import { GameStore } from '../stores/game.store';
 import { ChoicePanelComponent } from './choice-panel.component';
 import { GuestCardComponent } from './guest-card.component';
@@ -35,6 +36,13 @@ export class PhaseContentComponent {
   reversedParty = () => {
     return [...this.gameStore.party()].reverse();
   };
+
+  // The accessible name of a party guest's card while its action can be used, as in
+  // "Shuffles the party into the deck when used (Hank)"
+  actionLabel(guest: Guest): string {
+    const action = guestTypeAction(guest.type)!;
+    return `${getActionKind(action.action.kind).icons(action.action, action.trigger)[0].label} (${guest.name})`;
+  }
 
   // Helper to generate an array of indices for empty party slots
   emptySlotArray = () => Array.from({ length: this.gameStore.emptySlots() }, (_, i) => i);

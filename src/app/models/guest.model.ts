@@ -26,6 +26,18 @@ export interface Guest {
   type: GuestType;
   name: string;
   properties: GuestProperties;
+  // Whether the guest has used its action (its type's 'activated' effect) this party. The
+  // guest carries it into the deck and discard; it's cleared when the party ends. Absent
+  // means unused.
+  actionUsed?: boolean;
+}
+
+// Shuffles guests in place (Fisher-Yates).
+export function shuffleGuests(guests: Guest[]): void {
+  for (let i = guests.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [guests[i], guests[j]] = [guests[j], guests[i]];
+  }
 }
 
 // Stars needed in a single party, at its normal end, to win the game.
@@ -89,7 +101,8 @@ export interface GuestDetails {
 
 // Works out what a card shows for a guest of the given type with the given properties.
 // Icons: each effect's icons, in effect order, then one per point of peace, trouble and star.
-export function getGuestDetails(type: GuestType, properties: GuestProperties): GuestDetails {
+// A used action's icons are left out, so the icon shows only while the action is unused.
+export function getGuestDetails(type: GuestType, properties: GuestProperties, actionUsed = false): GuestDetails {
   const repeat = (icon: GuestIcon, count: number): GuestIcon[] =>
     Array.from({ length: Math.max(0, count) }, () => icon);
 
@@ -97,7 +110,7 @@ export function getGuestDetails(type: GuestType, properties: GuestProperties): G
     popularity: properties.popularityValue === 0 ? null : properties.popularityValue,
     money: properties.moneyValue === 0 ? null : properties.moneyValue,
     icons: [
-      ...effectIcons(findGuestType(type)?.effects ?? []),
+      ...effectIcons((findGuestType(type)?.effects ?? []).filter(e => !(actionUsed && e.trigger === 'activated'))),
       ...repeat(PEACE_ICON, properties.peaceValue),
       ...repeat(TROUBLE_ICON, properties.troubleValue),
       ...repeat(STAR_ICON, properties.starValue)

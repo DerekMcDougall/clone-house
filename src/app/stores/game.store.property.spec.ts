@@ -4707,13 +4707,13 @@ describe('GameStore - Shop Buy Guests Property Tests', () => {
    * For any sequence of game operations (purchaseGuest, inviteGuest, advancePhase,
    * triggerPartyShutdown, confirmChoice), the sum
    * deck.length + party.length + discard.length + bustPartySnapshot.length +
-   * sum(shopInventory[*].guests.length) SHALL equal 122
-   * (10 initial guests + 112 purchasable shop guests).
+   * sum(shopInventory[*].guests.length) SHALL equal 134
+   * (10 initial guests + 124 purchasable shop guests).
    */
   describe('Property 3: Guest Conservation with Expanded Pool', () => {
-    it('should conserve total guests at 122 across deck, party, discard, bustPartySnapshot, and shop through all operations', () => {
+    it('should conserve total guests at 134 across deck, party, discard, bustPartySnapshot, and shop through all operations', () => {
       // Feature: more-guest-types, Property 3: Guest Conservation with Expanded Pool
-      const EXPECTED_TOTAL = 122; // 10 initial + 112 shop
+      const EXPECTED_TOTAL = 134; // 10 initial + 124 shop
 
       const operationArb = fc.constantFrom(
         'purchaseGuest',
@@ -4723,7 +4723,8 @@ describe('GameStore - Shop Buy Guests Property Tests', () => {
         'acknowledgeShutdown',
         'pickBan',
         'confirmChoice',
-        'claimVictory'
+        'claimVictory',
+        'useAction'
       );
 
       fc.assert(
@@ -4796,6 +4797,12 @@ describe('GameStore - Shop Buy Guests Property Tests', () => {
                 case 'claimVictory':
                   store.claimVictory();
                   break;
+                case 'useAction': {
+                  // Feature: guest-actions, Property 5: Conservation With Actions
+                  const actors = [...store.availableActions()];
+                  if (actors.length > 0) store.useAction(actors[Math.floor(Math.random() * actors.length)]);
+                  break;
+                }
               }
               checkConservation();
             }
@@ -4869,7 +4876,7 @@ describe('GameStore - Starting Deck Shuffle Property Tests', () => {
 /**
  * Property-Based Tests for Star Guests & Winning
  *
- * Property 9 (Guest Conservation at 122) is the expanded-pool conservation test above.
+ * Property 9 (Guest Conservation at 134) is the expanded-pool conservation test above.
  */
 describe('GameStore - Star Guests & Winning Property Tests', () => {
   let store: InstanceType<typeof GameStore>;

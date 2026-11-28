@@ -31,7 +31,11 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 export function effectProblems(effects: unknown, dataOnly = false): string[] {
   if (!Array.isArray(effects)) return ['effects: expected a list'];
 
-  return effects.flatMap((effect: unknown, i): string[] => {
+  // A guest is used by clicking it, so a type can have only one action
+  const activated = effects.flatMap((e: unknown, i) => (isObject(e) && e['trigger'] === 'activated' ? [i] : []));
+  const tooManyActions = activated.slice(1).map(i => `effects[${i}].trigger: a guest type can have at most one "activated" effect`);
+
+  return [...tooManyActions, ...effects.flatMap((effect: unknown, i): string[] => {
     const path = `effects[${i}]`;
     if (!isObject(effect)) return [`${path}: expected an object`];
 
@@ -47,7 +51,7 @@ export function effectProblems(effects: unknown, dataOnly = false): string[] {
     // Without a valid trigger there's nothing to check the kind against
     const validTrigger = TRIGGERS.includes(trigger as never) ? trigger as Trigger : undefined;
     return [...problems, ...actionProblems(effect['action'], `${path}.action`, dataOnly, validTrigger)];
-  });
+  })];
 }
 
 // Every problem with one action, checked by its kind. Actions nested inside it are checked

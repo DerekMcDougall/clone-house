@@ -87,11 +87,23 @@ export const arbDataOnlyEffect = (): fc.Arbitrary<EffectDefinition> => fc.oneof(
     .map(([trigger, action]) => ({ trigger, action }))
 );
 
+// A valid action: an 'activated' effect. A type can have at most one.
+export const arbActionEffect = (): fc.Arbitrary<EffectDefinition> =>
+  fc.constantFrom('reshuffleParty', 'restoreActions').map(kind => ({ trigger: 'activated' as const, action: { kind } }));
+
 // Valid definitions that can be written as JSON: either no effects field, or up to three
-// data-only effects.
+// data-only effects, with at most one action among them.
 export const arbDataOnlyDefinition = (): fc.Arbitrary<GuestTypeDefinition> =>
-  fc.tuple(arbGuestTypeDefinition(), fc.option(fc.array(arbDataOnlyEffect(), { maxLength: 3 })))
-    .map(([def, effects]) => (effects === null ? def : { ...def, effects }));
+  fc.tuple(
+    arbGuestTypeDefinition(),
+    fc.option(fc.tuple(fc.array(arbDataOnlyEffect(), { maxLength: 3 }), fc.option(arbActionEffect()), fc.nat()))
+  ).map(([def, effects]) => {
+    if (effects === null) return def;
+    const [others, action, at] = effects;
+    if (action === null) return { ...def, effects: others };
+    const i = at % (others.length + 1);
+    return { ...def, effects: [...others.slice(0, i), action, ...others.slice(i)] };
+  });
 
 // Distinct guest names, for starting decks and shop stock.
 export const arbGuestNames = (maxLength = 8): fc.Arbitrary<string[]> =>
@@ -101,7 +113,8 @@ export const arbGuestNames = (maxLength = 8): fc.Arbitrary<string[]> =>
 export const arbInvalidGuestTypeDefinition = (): fc.Arbitrary<{ rule: string; def: GuestTypeDefinition }> =>
   fc.tuple(arbDataOnlyDefinition(), fc.constantFrom(
     'empty id', 'empty label', 'negative cost', 'fractional cost', 'cost above maximum', 'non-integer property',
-    'unknown trigger', 'unknown action kind', 'bad action parameter', 'custom without icons'
+    'unknown trigger', 'unknown action kind', 'bad action parameter', 'custom without icons', 'two actions',
+    'action on entrance'
   )).map(([valid, rule]) => {
     const def: GuestTypeDefinition = { ...valid, properties: { ...valid.properties } };
     const addEffect = (effect: unknown) => { def.effects = [...(valid.effects ?? []), effect as EffectDefinition]; };
@@ -118,6 +131,14 @@ export const arbInvalidGuestTypeDefinition = (): fc.Arbitrary<{ rule: string; de
       case 'custom without icons':
         addEffect({ trigger: 'entrance', action: { kind: 'custom', run: () => {}, icons: [] } });
         break;
+      case 'two actions':
+        def.effects = [
+          ...(valid.effects ?? []).filter(e => e.trigger !== 'activated'),
+          { trigger: 'activated', action: { kind: 'reshuffleParty' } },
+          { trigger: 'activated', action: { kind: 'restoreActions' } }
+        ];
+        break;
+      case 'action on entrance': addEffect({ trigger: 'entrance', action: { kind: 'reshuffleParty' } }); break;
     }
     return { rule, def };
   });
@@ -128,7 +149,7 @@ export const arbBrokenGuestTypeJson = (): fc.Arbitrary<{ rule: string; json: Rec
   fc.tuple(arbDataOnlyDefinition(), fc.constantFrom(
     'wrong id type', 'missing label', 'extra field', 'wrong cost type', 'missing property', 'extra property',
     'effects not a list', 'unknown trigger', 'unknown kind', 'bad parameter', 'unknown parameter', 'custom kind',
-    'kind on wrong trigger'
+    'kind on wrong trigger', 'action parameter', 'second action'
   )).map(([valid, rule]) => {
     const json = JSON.parse(JSON.stringify(valid)) as Record<string, unknown>;
     const properties = json['properties'] as Record<string, unknown>;
@@ -160,6 +181,16 @@ export const arbBrokenGuestTypeJson = (): fc.Arbitrary<{ rule: string; json: Rec
       case 'kind on wrong trigger':
         addEffect({ trigger: 'score', action: { kind: 'autoInvite', count: 1 } });
         return { rule, json, path: `${at}.action.kind` };
+      case 'action parameter':
+        addEffect({ trigger: 'activated', action: { kind: 'reshuffleParty', times: 2 } });
+        return { rule, json, path: `${at}.action.times` };
+      case 'second action': {
+        // The second action is the one reported, whether or not the type already had one
+        const action = { trigger: 'activated', action: { kind: 'restoreActions' } };
+        const hasAction = effects.some(e => (e as EffectDefinition).trigger === 'activated');
+        json['effects'] = hasAction ? [...effects, action] : [...effects, action, action];
+        return { rule, json, path: `effects[${(json['effects'] as unknown[]).length - 1}].trigger` };
+      }
       default:
         addEffect({ trigger: 'entrance', action: { kind: 'custom', icons: [{ symbol: '?', label: 'Icon' }] } });
         return { rule, json, path: `${at}.action.kind` };

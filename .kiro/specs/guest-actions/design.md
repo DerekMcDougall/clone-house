@@ -46,7 +46,7 @@ models/built-in-guest-types.ts, models/game-setup.ts
 
 stores/game.store.ts
 ├── EffectContextImpl: + shuffle
-├── + guestAction(guest): the type's activated effect, if any
+├── uses guestTypeAction(type) from models/guest-type-registry.ts: the type's activated effect, if any
 ├── + availableActions: computed set of party guest ids whose action is available
 ├── + useAction(guestId)
 ├── + resetActions(guests): clears actionUsed
@@ -84,7 +84,7 @@ const restoreActions: ActionKind = {
   validate: (params, path) => noParams(params, path),
   run: ctx => {
     for (const guest of ctx.getParty()) {
-      const action = guestAction(guest);
+      const action = guestTypeAction(guest.type);
       if (guest.actionUsed && action && action.action.kind !== 'restoreActions') {
         ctx.updateGuest(guest, g => ({ ...g, actionUsed: false }));
       }
@@ -94,7 +94,7 @@ const restoreActions: ActionKind = {
 };
 ```
 
-`guestAction` belongs in `guest-type-registry.ts` (or next to it) so both the kinds and the store can use it. If importing the registry into `action-kinds.ts` makes a cycle, `restoreActions` reads the type's effects through a small lookup passed in the same way `autoInvite` reaches `admitGuest` today.
+`guestTypeAction(type)` lives in `guest-type-registry.ts`, which `action-kinds.ts` already imports, so both the kinds and the store can use it.
 
 ### Store (stores/game.store.ts)
 
@@ -103,14 +103,14 @@ availableActions: computed(() => {
   const blocked = store.currentPhase() !== GamePhase.PARTY || store.isAwaitingChoice()
     || store.isPartyShutdown() || store.isOverflowShutdown() || store.isVictory();
   if (blocked) return new Set<string>();
-  return new Set(store.party().filter(g => !g.actionUsed && guestAction(g)).map(g => g.id));
+  return new Set(store.party().filter(g => !g.actionUsed && guestTypeAction(g.type)).map(g => g.id));
 }),
 
 useAction(guestId: string): void {
   if (!store.availableActions().has(guestId)) return;
   const guest = { ...store.party().find(g => g.id === guestId)!, actionUsed: true };
   patchState(store, { party: store.party().map(g => (g.id === guestId ? guest : g)) });
-  resolveEffects(ctx => runEffect(ctx, guest, guestAction(guest)!));
+  resolveEffects(ctx => runEffect(ctx, guest, guestTypeAction(guest.type)!));
 },
 ```
 
