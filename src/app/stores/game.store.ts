@@ -5,6 +5,7 @@ import { ChoiceOption, ChoiceRequest, EffectContext, GameEffect, GameStateView, 
 import { admitGuest, createGuest, createGuestIdSource, Guest, GuestType, WINNING_STAR_COUNT } from '../models/guest.model';
 import { DEFAULT_GAME_SETUP, GameSetup, validateGameSetup } from '../models/game-setup';
 import { getGuestType, guestTypeLabel } from '../models/guest-type-registry';
+import { MAX_MONEY, MAX_POPULARITY } from '../models/game-state.interface';
 import { runEffect } from '../models/action-kinds';
 import type { Trigger } from '../models/effect-definition';
 
@@ -60,8 +61,6 @@ class EffectContextImpl implements EffectContext {
 }
 
 const MONEY_DEFICIT_PENALTY_RATE = 7;
-const DEFAULT_MAX_POPULARITY = 65;
-const DEFAULT_MAX_MONEY = 30;
 
 type Resources = { popularity: number; money: number };
 
@@ -191,8 +190,8 @@ const initialState: GameStoreState = {
   bustPartySnapshot: [],
   shopInventory: [],
   houseCapacity: 5,
-  maxPopularity: DEFAULT_MAX_POPULARITY,
-  maxMoney: DEFAULT_MAX_MONEY,
+  maxPopularity: MAX_POPULARITY,
+  maxMoney: MAX_MONEY,
   expansionsPurchased: 0,
   showHouseFullMessage: false,
   isOverflowShutdown: false,
@@ -520,8 +519,8 @@ export const GameStore = signalStore(
           bustPartySnapshot: [],
           shopInventory,
           houseCapacity: 5,
-          maxPopularity: DEFAULT_MAX_POPULARITY,
-          maxMoney: DEFAULT_MAX_MONEY,
+          maxPopularity: MAX_POPULARITY,
+          maxMoney: MAX_MONEY,
           expansionsPurchased: 0,
           showHouseFullMessage: false,
           isOverflowShutdown: false,

@@ -1,7 +1,7 @@
 // When an effect runs. 'entrance': the guest has just joined the party. 'score': the party
-// is being scored, after its normal popularity and money. 'groupScore': the party is being
-// scored, after every 'score' effect; runs once for each type, however many of its guests
-// are in the party.
+// is being scored; the guest's own bonus. 'groupScore': the party is being scored; runs once
+// for each type, however many of its guests are in the party. Both scoring triggers are
+// worked out from the finished party and applied in the scoring order (see advancePhase).
 export type Trigger = 'entrance' | 'score' | 'groupScore';
 
 export const TRIGGERS: readonly Trigger[] = ['entrance', 'score', 'groupScore'];

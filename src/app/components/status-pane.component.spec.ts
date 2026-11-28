@@ -4,6 +4,7 @@ import { unprotected } from '@ngrx/signals/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GamePhase } from '../models';
 import { Guest, GUEST_TYPE_DEFAULTS, GuestType } from '../models/guest.model';
+import { MAX_MONEY, MAX_POPULARITY } from '../models/game-state.interface';
 import { GameStore } from '../stores/game.store';
 import { StatusPaneComponent } from './status-pane.component';
 import { testGuest } from '../../testing/guests';
@@ -349,7 +350,7 @@ describe('StatusPaneComponent', () => {
       
       const popularityCount = fixture.nativeElement.querySelector('.popularity-count');
       expect(popularityCount).toBeTruthy();
-      expect(popularityCount.textContent.trim()).toBe('0 / 65');
+      expect(popularityCount.textContent.trim()).toBe(`0 / ${MAX_POPULARITY}`);
     });
 
     it('should display popularity before money before turns remaining in DOM', () => {
@@ -378,7 +379,7 @@ describe('StatusPaneComponent', () => {
       
       expect(store.popularity()).toBe(0);
       const popularityCount = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityCount.textContent.trim()).toBe('0 / 65');
+      expect(popularityCount.textContent.trim()).toBe(`0 / ${MAX_POPULARITY}`);
     });
 
     it('should stop at the popularity maximum after many parties', () => {
@@ -412,9 +413,9 @@ describe('StatusPaneComponent', () => {
       fixture.detectChanges();
       
       // 11 parties of all 10 starting guests earn 12 popularity each, well past the maximum
-      expect(store.popularity()).toBe(65);
+      expect(store.popularity()).toBe(MAX_POPULARITY);
       const popularityCount = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityCount.textContent.trim()).toBe('65 / 65');
+      expect(popularityCount.textContent.trim()).toBe(`${MAX_POPULARITY} / ${MAX_POPULARITY}`);
     });
   });
 
@@ -428,12 +429,12 @@ describe('StatusPaneComponent', () => {
       store.initializeGame();
       patchState(unprotected(store), { popularity: 12, money: 7 });
       fixture.detectChanges();
-      expect(counts()).toEqual({ popularity: '12 / 65', money: '7 / 30' });
+      expect(counts()).toEqual({ popularity: `12 / ${MAX_POPULARITY}`, money: `7 / ${MAX_MONEY}` });
 
       store.advancePhase();
       fixture.detectChanges();
       expect(store.currentPhase()).toBe(GamePhase.PARTY);
-      expect(counts()).toEqual({ popularity: '12 / 65', money: '7 / 30' });
+      expect(counts()).toEqual({ popularity: `12 / ${MAX_POPULARITY}`, money: `7 / ${MAX_MONEY}` });
     });
 
     it('should show the maximums from the store', () => {
@@ -451,7 +452,7 @@ describe('StatusPaneComponent', () => {
       
       const moneyCount = fixture.nativeElement.querySelector('.money-count');
       expect(moneyCount).toBeTruthy();
-      expect(moneyCount.textContent.trim()).toBe('0 / 30');
+      expect(moneyCount.textContent.trim()).toBe(`0 / ${MAX_MONEY}`);
     });
 
     it('should display money between popularity and turns remaining in DOM order', () => {

@@ -51,7 +51,7 @@ describe('GameStore - Scoring Bonuses', () => {
       effects: [{ trigger: 'score', action: { kind: 'scoreBonus', resource: 'popularity', amount: 1, icons: ICON, ...bonus } }]
     });
 
-  it('should add each guest\'s bonus after the party\'s normal amounts', () => {
+  it('should add each guest\'s bonus to the party\'s normal amounts', () => {
     const type = bonusType('TEST_FLAT', { amount: 3 }, { popularityValue: 1 });
     startParty([testGuest(type, 'Flat'), testGuest(type, 'Flatter'), testGuest('RICH_PAL', 'Khalil')], { popularity: 4, money: 2 });
 
@@ -284,7 +284,7 @@ describe('GameStore - Scoring Bonuses', () => {
       expect(store.popularity()).toBe(19);
     });
 
-    it('should add group bonuses after own bonuses', () => {
+    it('should add both group and own bonuses', () => {
       const group = groupType('TEST_GROUP', [5]);
       const own = bonusType('TEST_OWN', { amount: 2 });
       startParty([testGuest(group, 'G'), testGuest(own, 'O'), testGuest(own, 'P')]);
@@ -437,7 +437,7 @@ describe('GameStore - Scoring Bonuses', () => {
       expect(store.popularity()).toBe(16);
     });
 
-    it('should add the group bonus after other bonus guests\' bonuses', () => {
+    it('should add the group bonus alongside other bonus guests\' bonuses', () => {
       // 2 Dancers (4) + an Introvert (1 + 3 empty spaces) + a Mascot with 1 Old Friend (1 + 1) + the Old Friend (1)
       startParty(
         [testGuest('DANCER', 'Fred'), testGuest('INTROVERT', 'Raj'), testGuest('MASCOT', 'Benny'), testGuest('OLD_FRIEND', 'Brian'), testGuest('DANCER', 'Elaine')],

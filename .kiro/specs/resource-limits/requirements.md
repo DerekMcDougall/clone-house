@@ -46,6 +46,7 @@ The status pane shows each maximum beside the current value, like the trouble li
 6. Each scoring step SHALL be settled, so a step that goes over a maximum is capped before the next step's amounts are added
 7. Totals at or below their maximums SHALL settle exactly as before
 8. THE Game_Store SHALL settle popularity and money whenever it changes them, including after each effect in the effect queue and after a purchase, so neither is ever outside its range
+9. A guest type's cost SHALL be at most the popularity maximum, so every guest in the shop can be bought; a definition that costs more SHALL be rejected, whether registered in code or loaded from JSON
 
 ### Requirement 2: Showing the Maximums
 

@@ -1,3 +1,4 @@
+import { MAX_MONEY, MAX_POPULARITY } from '../app/models/game-state.interface';
 import { Guest } from '../app/models/guest.model';
 
 export type Totals = { popularity: number; money: number };
@@ -7,8 +8,8 @@ const NO_BONUS: Totals = { popularity: 0, money: 0 };
 // The default maximums, the floor at 0 and the money penalty: popularity is capped, then
 // loses 7 per point of money below 0, then is floored
 export const settleModel = ({ popularity, money }: Totals): Totals => ({
-  popularity: Math.max(0, Math.min(65, Math.max(0, popularity)) - Math.max(0, -money) * 7),
-  money: Math.min(30, Math.max(0, money))
+  popularity: Math.max(0, Math.min(MAX_POPULARITY, Math.max(0, popularity)) - Math.max(0, -money) * 7),
+  money: Math.min(MAX_MONEY, Math.max(0, money))
 });
 
 /**

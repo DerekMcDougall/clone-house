@@ -60,7 +60,7 @@ A busted party scores nothing. On the final turn a bust just ends the game.
 
 ## Guests
 
-Every guest has a type and a unique name. A type sets the guest's cost, popularity, money, trouble, peace and stars, and any effects. Guest cards show these values and an icon for each effect.
+Every guest has a type and a unique name. A type sets the guest's cost, popularity, money, trouble, peace and stars, and any effects. A cost can't be above the popularity maximum, so every guest can be bought. Guest cards show these values and an icon for each effect.
 
 The starting deck has 4 Old Friends, 4 Wild Buddies and 2 Rich Pals. The shop stocks 4 of each type that's for sale, listed by cost.
 

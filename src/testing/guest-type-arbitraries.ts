@@ -1,5 +1,6 @@
 import * as fc from 'fast-check';
 import { ActionDefinition, EffectDefinition } from '../app/models/effect-definition';
+import { MAX_POPULARITY } from '../app/models/game-state.interface';
 import { GuestProperties } from '../app/models/guest.model';
 import { GuestTypeDefinition, PROPERTY_KEYS } from '../app/models/guest-type';
 
@@ -99,7 +100,7 @@ export const arbGuestNames = (maxLength = 8): fc.Arbitrary<string[]> =>
 // A valid definition with exactly one rule broken, and the rule's name.
 export const arbInvalidGuestTypeDefinition = (): fc.Arbitrary<{ rule: string; def: GuestTypeDefinition }> =>
   fc.tuple(arbDataOnlyDefinition(), fc.constantFrom(
-    'empty id', 'empty label', 'negative cost', 'fractional cost', 'non-integer property',
+    'empty id', 'empty label', 'negative cost', 'fractional cost', 'cost above maximum', 'non-integer property',
     'unknown trigger', 'unknown action kind', 'bad action parameter', 'custom without icons'
   )).map(([valid, rule]) => {
     const def: GuestTypeDefinition = { ...valid, properties: { ...valid.properties } };
@@ -109,6 +110,7 @@ export const arbInvalidGuestTypeDefinition = (): fc.Arbitrary<{ rule: string; de
       case 'empty label': def.label = ''; break;
       case 'negative cost': def.cost = -1; break;
       case 'fractional cost': def.cost = 2.5; break;
+      case 'cost above maximum': def.cost = MAX_POPULARITY + 1; break;
       case 'non-integer property': def.properties.moneyValue = 0.5; break;
       case 'unknown trigger': addEffect({ trigger: 'exit', action: { kind: 'autoInvite', count: 1 } }); break;
       case 'unknown action kind': addEffect({ trigger: 'entrance', action: { kind: 'NOPE' } }); break;

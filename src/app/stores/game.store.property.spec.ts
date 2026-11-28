@@ -5141,11 +5141,11 @@ describe('GameStore - Star Guests & Winning Property Tests', () => {
           expect(store.partyTroubleLimitModifier()).toBe(expectedSum('peaceValue'));
           expect(store.stars()).toBe(expectedSum('starValue'));
 
-          // At most 3 stars, so ending the party settles normally. Money can't drop below 0
-          // from 15, but can pass its maximum of 30.
+          // At most 3 stars, so ending the party settles normally. Money gains can pass the
+          // maximum before the losses come off, so the scoring order decides the result.
           store.advancePhase();
-          expect(store.popularity()).toBe(20 + expectedSum('popularityValue'));
-          expect(store.money()).toBe(Math.min(30, 15 + expectedSum('moneyValue')));
+          expect({ popularity: store.popularity(), money: store.money() })
+            .toEqual(expectedScore({ popularity: 20, money: 15 }, party));
         }
       ),
       { numRuns: 100 }

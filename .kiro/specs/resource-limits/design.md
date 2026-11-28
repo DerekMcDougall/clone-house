@@ -22,12 +22,18 @@ Add `maxPopularity` and `maxMoney` to the store's state, pass them to `settle`, 
 
 ```
 stores/game.store.ts
-├── GameStoreState, initialState, initializeGame: + maxPopularity: 65, maxMoney: 30
+├── GameStoreState, initialState, initializeGame: + maxPopularity, maxMoney from MAX_POPULARITY, MAX_MONEY
 ├── settle(popularity, money, limits): cap, then penalty, then floor
 ├── + guestAmounts(guests): popularity and money gained and lost, apart
 ├── settleTotals: settle against the store's maximums; used by advancePhase, runQueue's
 │   commit, purchaseGuest and purchaseExpansion
 └── advancePhase: the eight scoring steps
+
+models/game-state.interface.ts
+└── + MAX_POPULARITY (65), MAX_MONEY (30): the default maximums
+
+models/guest-type.ts, models/guest-type-json.ts
+└── a cost above MAX_POPULARITY is rejected, since no player could buy that guest
 
 components/status-pane.component.html
 └── popularity and money shown as "{value} / {maximum}"
@@ -39,8 +45,7 @@ testing/scoring.ts
 ### settle (stores/game.store.ts)
 
 ```typescript
-const DEFAULT_MAX_POPULARITY = 65;
-const DEFAULT_MAX_MONEY = 30;
+import { MAX_MONEY, MAX_POPULARITY } from '../models/game-state.interface';
 
 // Keeps popularity and money between 0 and their maximums. Each point money would go below
 // 0 costs MONEY_DEFICIT_PENALTY_RATE popularity instead, taken after popularity is capped,
@@ -103,3 +108,4 @@ patchState(store, steps.reduce(
 - `expectedScore` in `testing/scoring.ts`, shared by the scoring property tests; widen their starting totals and parties so some runs go over a maximum or into the penalty
 - Check existing tests whose totals go above 65 or 30 and adjust them where the cap now applies
 - Status pane unit tests: `x / 65` and `y / 30` in both phases
+- Guest type tests: a cost of 65 accepted and 66 rejected, from JSON and from code (a rule in `arbInvalidGuestTypeDefinition`)

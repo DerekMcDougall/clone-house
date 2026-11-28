@@ -18,6 +18,8 @@ Add the maximums to state and cap in `settle`, settle every write, then score in
     - _Requirements: 1.8_
   - [x] 1.6 Store tests with test-only entrance effects; keep purchase tests' starting totals within the maximums
     - _Requirements: 1.8_
+  - [x] 1.7 Share the maximums as `MAX_POPULARITY` and `MAX_MONEY`, and reject guest type costs above the popularity maximum in `validateGuestType` and the JSON check; unit and property tests
+    - _Requirements: 1.9_
 
 - [x] 2. Checkpoint — Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
