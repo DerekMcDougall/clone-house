@@ -1,6 +1,7 @@
 import { findActionKind } from './action-kinds';
 import type { EffectContext } from './effect-context';
 import { EffectDefinition, Trigger, TRIGGERS } from './effect-definition';
+import { MAX_POPULARITY } from './game-state.interface';
 import type { Guest, GuestProperties } from './guest.model';
 
 // The function behind a custom action. `guest` is the guest whose effect this is, as it was
@@ -75,6 +76,10 @@ export function validateGuestType(def: GuestTypeDefinition): void {
 
   if (def.cost !== null && !(Number.isInteger(def.cost) && def.cost >= 0)) {
     fail('cost must be null or a non-negative integer');
+  }
+  // Popularity can't go above its maximum, so a dearer guest could never be bought
+  if (def.cost !== null && def.cost > MAX_POPULARITY) {
+    fail(`cost must be at most ${MAX_POPULARITY}, the most popularity a player can hold`);
   }
 
   for (const key of PROPERTY_KEYS) {

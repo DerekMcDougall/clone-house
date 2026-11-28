@@ -1,3 +1,4 @@
+import { MAX_POPULARITY } from './game-state.interface';
 import { effectProblems, GuestTypeDefinition, PROPERTY_KEYS } from './guest-type';
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -45,6 +46,9 @@ function guestTypeJsonProblems(json: unknown): string[] {
   const cost = json['cost'];
   if (cost !== null && !(Number.isInteger(cost) && (cost as number) >= 0)) {
     problems.push('cost: expected null or a non-negative integer');
+  } else if (typeof cost === 'number' && cost > MAX_POPULARITY) {
+    // Popularity can't go above its maximum, so a dearer guest could never be bought
+    problems.push(`cost: expected at most ${MAX_POPULARITY}, the most popularity a player can hold`);
   }
 
   const properties = json['properties'];

@@ -1,11 +1,11 @@
 <aside class="status-pane">
   <div class="status-info">
     <h3>Popularity</h3>
-    <p class="popularity-count">{{ gameStore.popularity() }}</p>
+    <p class="popularity-count">{{ gameStore.popularity() }} / {{ gameStore.maxPopularity() }}</p>
   </div>
   <div class="status-info">
     <h3>Money</h3>
-    <p class="money-count">{{ gameStore.money() }}</p>
+    <p class="money-count">{{ gameStore.money() }} / {{ gameStore.maxMoney() }}</p>
   </div>
   <div class="status-info">
     <h3>Turns Remaining</h3>

@@ -18,17 +18,32 @@ Each turn has two phases.
 When a party ends normally:
 
 - with 4+ stars, the player wins immediately ("Congrats! You threw the ultimate party!") and nothing is scored
-- otherwise the party is scored in three steps, settling the totals after each (see Resources): each guest's popularity and money; then each guest's own scoring bonus; then each type's group bonus, once per type. The party and discard pile are then shuffled back into the deck.
+- otherwise the party is scored (see Scoring), and the party and discard pile are shuffled back into the deck.
 
 ## Resources
 
-- **Popularity**: earned from parties; buys guests. It can't go below 0.
-- **Money**: earned from parties; buys house expansions. It can't go below 0. Each point it would drop below 0 costs 7 popularity instead.
+- **Popularity**: earned from parties; buys guests. It stays between 0 and 65.
+- **Money**: earned from parties; buys house expansions. It stays between 0 and 30. Each point it would drop below 0 costs 7 popularity instead.
 - **Trouble**: counted only during a party. Exceeding the trouble limit (base 2) busts the party.
 - **Peace**: counted only during a party. Each point raises the trouble limit by 1.
 - **Stars**: counted only during a party. 4 at the end of a party wins.
 
-Guests can grant negative popularity or money; those amounts are subtracted when the party is scored. Scoring bonuses come after the money penalty is applied, so bonus money can't cover a shortfall from the guests' normal money, and group bonus money can't cover one from own bonuses.
+The totals are settled whenever they change: after each scoring step, each effect and each purchase. Popularity and money above their maximums are set to the maximum, then the money penalty is taken from popularity. So points over the maximum are lost and can't absorb a penalty or carry into a later step. The status pane shows each total out of its maximum.
+
+## Scoring
+
+Guests can grant negative popularity or money. A party is scored in this order, settling the totals after each step:
+
+1. popularity the guests gain
+2. popularity the guests lose
+3. money the guests gain
+4. group bonus money
+5. own bonus money
+6. money the guests lose
+7. group bonus popularity
+8. own bonus popularity
+
+So bonus money can cover the guests' money losses, and popularity bonuses are added after any money penalty. A bonus goes in its resource's step even when it's negative.
 
 ## The House
 
@@ -45,7 +60,7 @@ A busted party scores nothing. On the final turn a bust just ends the game.
 
 ## Guests
 
-Every guest has a type and a unique name. A type sets the guest's cost, popularity, money, trouble, peace and stars, and any effects. Guest cards show these values and an icon for each effect.
+Every guest has a type and a unique name. A type sets the guest's cost, popularity, money, trouble, peace and stars, and any effects. A cost can't be above the popularity maximum, so every guest can be bought. Guest cards show these values and an icon for each effect.
 
 The starting deck has 4 Old Friends, 4 Wild Buddies and 2 Rich Pals. The shop stocks 4 of each type that's for sale, listed by cost.
 
@@ -59,7 +74,7 @@ Most effects run when a guest enters the party; scoring bonuses run when the par
 
 Effects can also ask the player to choose (for example, to pick a guest), pausing the party until they do.
 
-Scoring bonuses are worked out from the finished party, after its normal popularity and money:
+Scoring bonuses are worked out from the finished party, and applied in the scoring order:
 
 - **Comedian** (🏘️): 5 popularity if the house is full.
 - **Mascot** (bold O): 1 popularity per Old Friend.
@@ -69,7 +84,7 @@ Scoring bonuses are worked out from the finished party, after its normal popular
 
 Trouble here is the party's trouble before peace.
 
-Group bonuses belong to a type rather than a guest. They're applied once, after every guest's own bonus, however many guests of the type are in the party, and can depend on how many there are:
+Group bonuses belong to a type rather than a guest. They're applied once, however many guests of the type are in the party, and can depend on how many there are:
 
 - **Dancer** (💃): 1, 4, 9 or 16 popularity for 1, 2, 3 or 4 Dancers (more than 4 count as 4).
 

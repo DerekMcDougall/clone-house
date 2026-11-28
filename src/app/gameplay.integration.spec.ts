@@ -7,6 +7,7 @@ import { GameplayComponent } from './components/gameplay.component';
 import { LandingPageComponent } from './components/landing-page.component';
 import { GamePhase } from './models';
 import { Guest } from './models/guest.model';
+import { MAX_POPULARITY } from './models/game-state.interface';
 import { GameStore } from './stores/game.store';
 import { isChoosingBan, pickBan } from '../testing/ban';
 
@@ -1667,7 +1668,7 @@ describe('Popularity Resource System Integration Tests', () => {
       
       // Check initial display
       let popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityDisplay.textContent.trim()).toBe('0');
+      expect(popularityDisplay.textContent.trim()).toBe(`0 / ${MAX_POPULARITY}`);
       
       const phaseButton = fixture.nativeElement.querySelector('.phase-button');
       
@@ -1683,7 +1684,7 @@ describe('Popularity Resource System Integration Tests', () => {
       
       // Popularity display should still show 0 (not calculated yet)
       popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityDisplay.textContent.trim()).toBe('0');
+      expect(popularityDisplay.textContent.trim()).toBe(`0 / ${MAX_POPULARITY}`);
       
       const turn1Pop = store.party().reduce((sum, g) => sum + g.properties.popularityValue, 0);
       
@@ -1692,7 +1693,7 @@ describe('Popularity Resource System Integration Tests', () => {
       
       // Popularity display should now show turn 1 popularity
       popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityDisplay.textContent.trim()).toBe(turn1Pop.toString());
+      expect(popularityDisplay.textContent.trim()).toBe(`${turn1Pop} / ${MAX_POPULARITY}`);
       
       // Turn 2: Invite 2 guests
       phaseButton.click(); // Move to Party phase
@@ -1700,7 +1701,7 @@ describe('Popularity Resource System Integration Tests', () => {
       
       // Display should still show turn 1 popularity
       popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityDisplay.textContent.trim()).toBe(turn1Pop.toString());
+      expect(popularityDisplay.textContent.trim()).toBe(`${turn1Pop} / ${MAX_POPULARITY}`);
       
       const inviteButton2 = fixture.nativeElement.querySelector('.invite-button');
       inviteButton2.click();
@@ -1714,7 +1715,7 @@ describe('Popularity Resource System Integration Tests', () => {
       
       // Popularity display should now show accumulated popularity
       popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityDisplay.textContent.trim()).toBe((turn1Pop + turn2Pop).toString());
+      expect(popularityDisplay.textContent.trim()).toBe(`${turn1Pop + turn2Pop} / ${MAX_POPULARITY}`);
     });
 
     it('should update popularity display when game is reset', () => {
@@ -1743,7 +1744,7 @@ describe('Popularity Resource System Integration Tests', () => {
       let popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
       const popValue = store.popularity();
       expect(popValue).toBeGreaterThan(0);
-      expect(popularityDisplay.textContent.trim()).toBe(popValue.toString());
+      expect(popularityDisplay.textContent.trim()).toBe(`${popValue} / ${MAX_POPULARITY}`);
       
       // Reset game
       store.resetGame();
@@ -1751,7 +1752,7 @@ describe('Popularity Resource System Integration Tests', () => {
       
       // Verify popularity display shows 0
       popularityDisplay = fixture.nativeElement.querySelector('.popularity-count');
-      expect(popularityDisplay.textContent.trim()).toBe('0');
+      expect(popularityDisplay.textContent.trim()).toBe(`0 / ${MAX_POPULARITY}`);
     });
   });
 
@@ -1991,17 +1992,16 @@ describe('Star Guests & Winning Integration Test', () => {
   it('should win after ending a party with four star guests and return home on Victory', async () => {
     const navigateSpy = vi.spyOn(router, 'navigate');
     fixture.detectChanges(); // ngOnInit → initializeGame()
-    patchState(unprotected(store), { popularity: 200 });
-    fixture.detectChanges();
-
     const element = fixture.nativeElement as HTMLElement;
 
-    // Buy four Aliens (40 popularity each)
+    // Buy four Aliens (40 popularity each), refilling popularity to its maximum before each
     for (let i = 0; i < 4; i++) {
+      patchState(unprotected(store), { popularity: 65 });
+      fixture.detectChanges();
       (element.querySelector('.shop-card[aria-label="Buy Alien"]') as HTMLButtonElement).click();
       fixture.detectChanges();
+      expect(store.popularity()).toBe(25);
     }
-    expect(store.popularity()).toBe(40);
     expect(store.deck().filter(g => g.type === 'ALIEN')).toHaveLength(4);
 
     // Start the party

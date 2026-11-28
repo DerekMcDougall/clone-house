@@ -62,6 +62,12 @@ describe('parseGuestTypeDefinition', () => {
     });
   });
 
+  it('should reject a cost above the popularity maximum', () => {
+    expect(parseGuestTypeDefinition({ ...JSON.parse(PARTY_PLANNER_JSON), cost: 65 }).cost).toBe(65);
+    expect(() => parseGuestTypeDefinition({ ...JSON.parse(PARTY_PLANNER_JSON), cost: 66 }))
+      .toThrow('  cost: expected at most 65, the most popularity a player can hold');
+  });
+
   it('should list every problem at once, naming the type', () => {
     const json = { ...JSON.parse(PARTY_PLANNER_JSON), cost: -1, label: '', effects: [{ trigger: 'entrance', action: { kind: 'custom' } }] };
     expect(() => parseGuestTypeDefinition(json)).toThrow([

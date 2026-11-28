@@ -1,5 +1,9 @@
 import { GamePhase } from './game-phase.enum';
 
+// The most popularity and money a player can hold
+export const MAX_POPULARITY = 65;
+export const MAX_MONEY = 30;
+
 export interface GameState {
   currentTurn: number;      // 1-indexed current turn
   currentPhase: GamePhase;  // Current phase in the turn
