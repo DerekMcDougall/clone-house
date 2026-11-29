@@ -3,7 +3,7 @@ import { ActionDefinition, EffectDefinition, Trigger, triggerPhrase } from './ef
 import { autoInvite } from './guest-effects';
 import type { GuestIcon } from './guest-icons';
 import type { EffectHandler } from './guest-type';
-import { guestTypeLabel } from './guest-type-registry';
+import { guestTypeAction, guestTypeLabel } from './guest-type-registry';
 import type { Guest, GuestProperties } from './guest.model';
 
 // The code behind one kind of action. Guest types choose a kind and give its parameters
@@ -272,6 +272,39 @@ const chooseGuestKind: ActionKind<ChooseGuestParams> = {
   icons: (p) => p.icons
 };
 
+// Shuffles every guest in the party, the user included, into the deck. The discard is left
+// alone. Guests keep their state, including a used action, so the user can't act again if
+// it's invited back this party.
+const reshufflePartyKind: ActionKind<Record<string, never>> = {
+  kind: 'reshuffleParty',
+  triggers: ['activated'],
+  dataOnly: true,
+  validate: (p, path) => unknownParams(p, path, []),
+  run: (ctx) => {
+    ctx.setDeck(ctx.shuffle([...ctx.getDeck(), ...ctx.getParty()]));
+    ctx.setParty([]);
+  },
+  icons: (_p, trigger) => [{ symbol: '↶', label: `Shuffles the party into the deck ${triggerPhrase(trigger)}` }]
+};
+
+// Makes every used action of the party's guests usable again, except Restore actions, so
+// two Restore guests can't restore each other forever. Deck and discard guests are unaffected.
+const restoreActionsKind: ActionKind<Record<string, never>> = {
+  kind: 'restoreActions',
+  triggers: ['activated'],
+  dataOnly: true,
+  validate: (p, path) => unknownParams(p, path, []),
+  run: (ctx) => {
+    for (const guest of ctx.getParty()) {
+      const action = guestTypeAction(guest.type);
+      if (guest.actionUsed && action && action.action.kind !== 'restoreActions') {
+        ctx.updateGuest(guest, g => ({ ...g, actionUsed: false }));
+      }
+    }
+  },
+  icons: (_p, trigger) => [{ symbol: 'A', bold: true, label: `Restores the party's other actions ${triggerPhrase(trigger)}` }]
+};
+
 const kinds = new Map<string, ActionKind>();
 let builtInsRegistered = false;
 
@@ -288,7 +321,8 @@ const add = (kind: ActionKind): void => {
 const ensureBuiltIns = (): void => {
   if (builtInsRegistered) return;
   builtInsRegistered = true;
-  [autoInviteKind, adjustSelfKind, cycleSelfKind, scoreBonusKind, customKind, chooseGuestKind].forEach(add);
+  [autoInviteKind, adjustSelfKind, cycleSelfKind, scoreBonusKind, customKind, chooseGuestKind,
+    reshufflePartyKind, restoreActionsKind].forEach(add);
 };
 
 // Adds an action kind, making it available to every guest type, including ones from JSON.

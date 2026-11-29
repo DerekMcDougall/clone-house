@@ -519,6 +519,148 @@ describe('Action Kinds', () => {
     });
   });
 
+  describe('Guest actions', () => {
+    const activated = (kind: string): EffectDefinition => ({ trigger: 'activated', action: { kind } });
+    // Test-only types with each action, registered per test
+    const types = () => ({
+      shuffler: registerTestGuestType({ id: 'TEST_SHUFFLER', effects: [activated('reshuffleParty')] }),
+      restorer: registerTestGuestType({ id: 'TEST_RESTORER', effects: [activated('restoreActions')] })
+    });
+    const used = (guest: Guest): Guest => ({ ...guest, actionUsed: true });
+    const ids = (guests: readonly Guest[]) => guests.map(g => g.id).sort();
+
+    it('should say "when used" for the activated trigger', () => {
+      expect(TRIGGERS).toContain('activated');
+      expect(getActionKind('reshuffleParty').icons({}, 'activated'))
+        .toEqual([{ symbol: '↶', label: 'Shuffles the party into the deck when used' }]);
+      expect(getActionKind('restoreActions').icons({}, 'activated'))
+        .toEqual([{ symbol: 'A', bold: true, label: 'Restores the party\'s other actions when used' }]);
+    });
+
+    it('should allow both kinds only as actions, and no other kind as an action', () => {
+      expect(getActionKind('reshuffleParty').triggers).toEqual(['activated']);
+      expect(getActionKind('restoreActions').triggers).toEqual(['activated']);
+      for (const name of ['autoInvite', 'adjustSelf', 'cycleSelf', 'scoreBonus', 'custom', 'chooseGuest']) {
+        expect(getActionKind(name).triggers).not.toContain('activated');
+      }
+    });
+
+    it('should take no parameters', () => {
+      expect(getActionKind('reshuffleParty').validate({ kind: 'reshuffleParty', count: 1 }, 'a', noNested))
+        .toEqual(['a.count: unknown parameter']);
+      expect(getActionKind('restoreActions').validate({ kind: 'restoreActions' }, 'a', noNested)).toEqual([]);
+    });
+
+    it('should reject a second action on a type, naming it', () => {
+      expect(() => registerGuestType({
+        id: 'TEST_TWO', label: 'Two', cost: null, properties: { ...getGuestType('OLD_FRIEND').properties },
+        effects: [activated('reshuffleParty'), entrance({ kind: 'autoInvite', count: 1 }), activated('restoreActions')]
+      })).toThrow('Invalid guest type "TEST_TWO": effects[2].trigger: a guest type can have at most one "activated" effect');
+    });
+
+    it('should shuffle the party, the user included, into the deck and leave the discard', () => {
+      const { shuffler } = types();
+      const user = used(testGuest(shuffler, 'User'));
+      const party = [testGuest('OLD_FRIEND', 'Colin'), user];
+      const deck = [testGuest('RICH_PAL', 'Emily')];
+      const ctx = new TestEffectContext({ deck, party });
+      const banned = testGuest('WILD_BUDDY', 'Banned');
+      ctx.discard = [banned];
+
+      run(ctx, user, activated('reshuffleParty'));
+
+      expect(ctx.party).toEqual([]);
+      expect(ids(ctx.deck)).toEqual(ids([...deck, ...party]));
+      expect(ctx.deck.find(g => g.id === user.id)).toEqual(user);
+      expect(ctx.discard).toEqual([banned]);
+    });
+
+    it('should shuffle with the context\'s randomness', () => {
+      const { shuffler } = types();
+      const user = testGuest(shuffler, 'User');
+      const deck = ['A', 'B', 'C'].map(name => testGuest('OLD_FRIEND', name));
+      const ctx = new TestEffectContext({ deck, party: [user] });
+      // Always swapping with the first position rotates rather than keeps the order
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      run(ctx, user, activated('reshuffleParty'));
+      vi.restoreAllMocks();
+      expect(ctx.deck.map(g => g.name)).toEqual(['B', 'C', 'User', 'A']);
+    });
+
+    it('should restore used party actions except Restore actions, leaving deck and discard alone', () => {
+      const { shuffler, restorer } = types();
+      const user = used(testGuest(restorer, 'Cheer'));
+      const otherRestorer = used(testGuest(restorer, 'Other cheer'));
+      const shuffled = used(testGuest(shuffler, 'Grill'));
+      const plain = testGuest('OLD_FRIEND', 'Colin');
+      const inDeck = used(testGuest(shuffler, 'Deck grill'));
+      const ctx = new TestEffectContext({ deck: [inDeck], party: [user, otherRestorer, shuffled, plain] });
+      const inDiscard = used(testGuest(shuffler, 'Discard grill'));
+      ctx.discard = [inDiscard];
+
+      run(ctx, user, activated('restoreActions'));
+
+      expect(ctx.party.map(g => g.actionUsed ?? false)).toEqual([true, true, false, false]);
+      expect(ctx.party[3]).toEqual(plain);
+      expect(ctx.deck).toEqual([inDeck]);
+      expect(ctx.discard).toEqual([inDiscard]);
+    });
+
+    // Random guests of a plain type and both action types, each used or not
+    const arbGuests = (kinds: { shuffler: string; restorer: string }) => fc.array(
+      fc.tuple(fc.constantFrom('OLD_FRIEND', kinds.shuffler, kinds.restorer), fc.boolean()),
+      { maxLength: 6 }
+    ).map(list => list.map(([type, isUsed], i) => {
+      const guest = testGuest(type, `G${i}`);
+      return isUsed ? used(guest) : guest;
+    }));
+
+    it('should conserve every guest and its state when reshuffling', () => {
+      // Feature: guest-actions, Property 2: Reshuffle Conserves Guests
+      const kinds = types();
+      fc.assert(
+        fc.property(arbGuests(kinds), arbGuests(kinds), arbGuests(kinds), (deck, others, discard) => {
+          const user = used(testGuest(kinds.shuffler, 'User'));
+          const party = [...others, user];
+          const ctx = new TestEffectContext({ deck, party });
+          ctx.discard = discard;
+
+          run(ctx, user, activated('reshuffleParty'));
+
+          expect(ctx.party).toEqual([]);
+          expect(ctx.discard).toEqual(discard);
+          const byId = (guests: Guest[]) => [...guests].sort((a, b) => a.id.localeCompare(b.id));
+          expect(byId(ctx.deck)).toEqual(byId([...deck, ...party]));
+        }),
+        { numRuns: 100 }
+      );
+    });
+
+    it('should restore exactly the used non-Restore actions in the party', () => {
+      // Feature: guest-actions, Property 3: Restore Restores Only Non-Restore Party Actions
+      const kinds = types();
+      fc.assert(
+        fc.property(arbGuests(kinds), arbGuests(kinds), arbGuests(kinds), (deck, others, discard) => {
+          const user = used(testGuest(kinds.restorer, 'User'));
+          const party = [...others, user];
+          const ctx = new TestEffectContext({ deck, party });
+          ctx.discard = discard;
+
+          run(ctx, user, activated('restoreActions'));
+
+          expect(ctx.deck).toEqual(deck);
+          expect(ctx.discard).toEqual(discard);
+          ctx.party.forEach((guest, i) => {
+            const before = party[i];
+            const restored = before.actionUsed === true && before.type === kinds.shuffler;
+            expect(guest).toEqual(restored ? { ...before, actionUsed: false } : before);
+          });
+        }),
+        { numRuns: 100 }
+      );
+    });
+  });
+
   describe('Registry', () => {
     const doubler: ActionKind<{ times: number }> = {
       kind: 'TEST_DOUBLE_MONEY',

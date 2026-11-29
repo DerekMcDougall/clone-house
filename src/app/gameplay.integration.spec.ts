@@ -2038,3 +2038,61 @@ describe('Star Guests & Winning Integration Test', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/']);
   });
 });
+
+describe('Guest Actions Integration Test', () => {
+  // guest-actions Requirements 4.1, 6.1, 7.1
+  let fixture: ComponentFixture<GameplayComponent>;
+  let store: InstanceType<typeof GameStore>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [GameplayComponent, LandingPageComponent],
+      providers: [
+        provideRouter([
+          { path: '', component: LandingPageComponent },
+          { path: 'game', component: GameplayComponent }
+        ])
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(GameplayComponent);
+    store = TestBed.inject(GameStore);
+    store.resetGame();
+  });
+
+  it('should shuffle the party into the deck when a Grillmaster is clicked', () => {
+    fixture.detectChanges(); // ngOnInit → initializeGame()
+    const element = fixture.nativeElement as HTMLElement;
+
+    // Buy a Grillmaster
+    patchState(unprotected(store), { popularity: 5 });
+    fixture.detectChanges();
+    (element.querySelector('.shop-card[aria-label="Buy Grillmaster"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const grillmaster = store.deck().find(g => g.type === 'GRILLMASTER')!;
+    expect(grillmaster).toBeTruthy();
+
+    // Start the party with an Old Friend, then the Grillmaster, on top of the deck
+    (element.querySelector('.phase-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const deck = store.deck();
+    const friend = deck.find(g => g.type === 'OLD_FRIEND')!;
+    patchState(unprotected(store), { deck: [friend, grillmaster, ...deck.filter(g => g !== friend && g !== grillmaster)] });
+    for (let i = 0; i < 2; i++) {
+      (element.querySelector('.invite-button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+    }
+    expect(store.party().map(g => g.id)).toEqual([friend.id, grillmaster.id]);
+
+    // Click the Grillmaster
+    const card = element.querySelector('.action-card-button[aria-label="Shuffles the party into the deck when used (' + grillmaster.name + ')"]');
+    expect(card).toBeTruthy();
+    (card as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(store.party()).toEqual([]);
+    expect(store.deck().map(g => g.id)).toEqual(expect.arrayContaining([friend.id, grillmaster.id]));
+    expect(store.deck().find(g => g.id === grillmaster.id)?.actionUsed).toBe(true);
+    expect(element.querySelectorAll('app-phase-content .guest-card')).toHaveLength(0);
+  });
+});

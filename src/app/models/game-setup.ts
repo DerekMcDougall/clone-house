@@ -51,7 +51,10 @@ export const DEFAULT_GAME_SETUP: GameSetup = {
     { type: 'INTROVERT', names: ['Sheldon', 'Leonard', 'Raj', 'Howard'] },
     { type: 'BARTENDER', names: ['Sam', 'Woody', 'Diane', 'Carla'] },
     { type: 'WRITER', names: ['Franklin', 'Carolyn', 'Laura', 'Erin'] },
-    { type: 'DANCER', names: ['Fred', 'Carlton', 'Elaine', 'Jennifer'] }
+    { type: 'DANCER', names: ['Fred', 'Carlton', 'Elaine', 'Jennifer'] },
+    { type: 'GRILLMASTER', names: ['Hank', 'Bobby', 'Peggy', 'Luanne'] },
+    { type: 'ATHLETE', names: ['Michael', 'Wayne', 'Bo', 'Peekaboo'] },
+    { type: 'CHEERLEADER', names: ['Claire', 'Buffy', 'Oricorio', 'Torrance'] }
   ]
 };
 

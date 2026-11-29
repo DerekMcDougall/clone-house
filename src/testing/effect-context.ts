@@ -1,5 +1,5 @@
 import { ChoiceOption, ChoiceRequest, EffectContext, GameEffect, QueueEntry } from '../app/models/effect-context';
-import { Guest } from '../app/models/guest.model';
+import { Guest, shuffleGuests } from '../app/models/guest.model';
 
 // An in-memory EffectContext for running effects without the store. resolve() runs effects
 // the way the store's runQueue() does: depth-first, with the entries an effect queues
@@ -34,6 +34,12 @@ export class TestEffectContext implements EffectContext {
   getMoney(): number { return this.money; }
   setMoney(value: number): void { this.money = value; }
   getHouseCapacity(): number { return this.houseCapacity; }
+
+  shuffle(guests: readonly Guest[]): Guest[] {
+    const copy = [...guests];
+    shuffleGuests(copy);
+    return copy;
+  }
 
   // Same as the store's: applies the updater to `guest` and replaces the party guest with its id.
   updateGuest(guest: Guest, updater: (g: Guest) => Guest): Guest {

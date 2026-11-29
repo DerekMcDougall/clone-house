@@ -1,4 +1,5 @@
 import { BUILT_IN_GUEST_TYPES } from './built-in-guest-types';
+import type { EffectDefinition } from './effect-definition';
 import { GuestTypeDefinition, validateGuestType } from './guest-type';
 
 const registry = new Map<string, GuestTypeDefinition>();
@@ -46,6 +47,11 @@ export function listGuestTypes(): GuestTypeDefinition[] {
 // The type's label, or the id itself for an unregistered type.
 export function guestTypeLabel(id: string): string {
   return findGuestType(id)?.label ?? id;
+}
+
+// The type's action (its 'activated' effect), or undefined if it has none or isn't registered.
+export function guestTypeAction(id: string): EffectDefinition | undefined {
+  return findGuestType(id)?.effects?.find(e => e.trigger === 'activated');
 }
 
 // Removes every type except the built-ins. For tests only.

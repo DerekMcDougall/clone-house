@@ -54,6 +54,8 @@ export interface EffectContext extends GameStateView {
   setPopularity(value: number): void;
   getMoney(): number;
   setMoney(value: number): void;
+  // Returns the guests in a random order, leaving the given list unchanged.
+  shuffle(guests: readonly Guest[]): Guest[];
   // Replaces the given party guest with the updater's result and returns the updated guest.
   updateGuest(guest: Guest, updater: (g: Guest) => Guest): Guest;
   enqueue(effect: GameEffect): void;

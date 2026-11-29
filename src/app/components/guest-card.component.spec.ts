@@ -274,6 +274,31 @@ describe('GuestCardComponent - Guest Details', () => {
   });
 });
 
+describe('GuestCardComponent - Guest Actions', () => {
+  afterEach(() => resetGuestTypesForTesting());
+
+  it('shows the action\'s icon only while the action is unused', async () => {
+    // guest-actions Requirement 6.1
+    const type = registerTestGuestType({
+      id: 'TEST_SHUFFLER', properties: { ...GUEST_TYPE_DEFAULTS['OLD_FRIEND'], troubleValue: 1 },
+      effects: [{ trigger: 'activated', action: { kind: 'reshuffleParty' } }]
+    });
+    await TestBed.configureTestingModule({ imports: [GuestCardComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(GuestCardComponent);
+    const icons = (guest: Guest) => {
+      fixture.componentRef.setInput('guest', guest);
+      fixture.detectChanges();
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.guest-icons [role="img"]'))
+        .map(i => i.getAttribute('aria-label'));
+    };
+    const guest = testGuest(type, 'Hank');
+
+    expect(icons(guest)).toEqual(['Shuffles the party into the deck when used', 'Trouble']);
+    expect(icons({ ...guest, actionUsed: true })).toEqual(['Trouble']);
+    expect(icons({ ...guest, actionUsed: false })).toEqual(['Shuffles the party into the deck when used', 'Trouble']);
+  });
+});
+
 describe('GuestCardComponent - Runtime Guest Types', () => {
   afterEach(() => resetGuestTypesForTesting());
 

@@ -62,6 +62,16 @@ describe('parseGuestTypeDefinition', () => {
     });
   });
 
+  it('should accept one action of either kind, and reject a second', () => {
+    for (const kind of ['reshuffleParty', 'restoreActions']) {
+      const effects = [{ trigger: 'activated', action: { kind } }];
+      expect(parseGuestTypeDefinition({ ...JSON.parse(PARTY_PLANNER_JSON), effects }).effects).toEqual(effects);
+    }
+    const two = [{ trigger: 'activated', action: { kind: 'reshuffleParty' } }, { trigger: 'activated', action: { kind: 'restoreActions' } }];
+    expect(() => parseGuestTypeDefinition({ ...JSON.parse(PARTY_PLANNER_JSON), effects: two }))
+      .toThrow('  effects[1].trigger: a guest type can have at most one "activated" effect');
+  });
+
   it('should reject a cost above the popularity maximum', () => {
     expect(parseGuestTypeDefinition({ ...JSON.parse(PARTY_PLANNER_JSON), cost: 65 }).cost).toBe(65);
     expect(() => parseGuestTypeDefinition({ ...JSON.parse(PARTY_PLANNER_JSON), cost: 66 }))

@@ -88,6 +88,13 @@ Group bonuses belong to a type rather than a guest. They're applied once, howeve
 
 - **Dancer** (💃): 1, 4, 9 or 16 popularity for 1, 2, 3 or 4 Dancers (more than 4 count as 4).
 
+### Actions
+
+Some guests have an action the player uses by clicking (or tapping) the guest while it's in the party. Each guest can use its action once per party, unless it's restored. The action's icon shows on the guest's card while the action is unused, and disappears once it's used. Actions can't be used while a choice is waiting, after a bust or after a win. A guest keeps its used action wherever it goes during the party, and every action is unused again once the party ends.
+
+- **Reshuffle** (↶): every guest in the party, the user included, is shuffled into the deck. The discard is left alone. The party carries on, and guests shuffled away aren't scored unless they're invited again. A guest invited again runs its entrance effects again.
+- **Restore** (bold A): every other used action of the guests in the party can be used again. Restore actions aren't restored, and guests in the deck and discard are unaffected.
+
 ### Guest Types
 
 | Type | Cost | Popularity | Money | Other |
@@ -105,6 +112,9 @@ Group bonuses belong to a type rather than a guest. They're applied once, howeve
 | Rock Star | 5 | 3 | 2 | 1 trouble |
 | Mr. Popular | 5 | 3 | | auto-invites 1 |
 | Werewolf | 5 | 4 | | 0 or 1 trouble, switches each entrance |
+| Cheerleader | 5 | 1 | | action: Restore |
+| Grillmaster | 5 | 2 | | action: Reshuffle |
+| Athlete | 6 | 1 | 1 | action: Reshuffle |
 | Gangster | 6 | | 4 | 1 trouble |
 | Gambler | 7 | 2 | 3 | 1 trouble |
 | Cute Dog | 7 | 2 | | 1 peace |

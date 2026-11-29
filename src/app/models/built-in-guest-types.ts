@@ -29,7 +29,10 @@ export type BuiltInGuestType =
   | 'INTROVERT'
   | 'BARTENDER'
   | 'WRITER'
-  | 'DANCER';
+  | 'DANCER'
+  | 'GRILLMASTER'
+  | 'ATHLETE'
+  | 'CHEERLEADER';
 
 // The game's own guest types, in registration order. Which of them are in a game is up to
 // the game setup; see game-setup.ts.
@@ -284,5 +287,26 @@ export const BUILT_IN_GUEST_TYPES: readonly GuestTypeDefinition[] = [
         icons: [{ symbol: '💃', label: '1, 4, 9 or 16 popularity for 1–4 Dancers, once per group, when scored' }]
       }
     }]
+  },
+  {
+    id: 'GRILLMASTER',
+    label: 'Grillmaster',
+    cost: 5,
+    properties: { popularityValue: 2, troubleValue: 0, moneyValue: 0, peaceValue: 0, starValue: 0 },
+    effects: [{ trigger: 'activated', action: { kind: 'reshuffleParty' } }]
+  },
+  {
+    id: 'ATHLETE',
+    label: 'Athlete',
+    cost: 6,
+    properties: { popularityValue: 1, troubleValue: 0, moneyValue: 1, peaceValue: 0, starValue: 0 },
+    effects: [{ trigger: 'activated', action: { kind: 'reshuffleParty' } }]
+  },
+  {
+    id: 'CHEERLEADER',
+    label: 'Cheerleader',
+    cost: 5,
+    properties: { popularityValue: 1, troubleValue: 0, moneyValue: 0, peaceValue: 0, starValue: 0 },
+    effects: [{ trigger: 'activated', action: { kind: 'restoreActions' } }]
   }
 ];

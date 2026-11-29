@@ -45,7 +45,13 @@
     @if (phase === GamePhase.PARTY) {
       <div class="guest-cards-container">
         @for (guest of reversedParty(); track guest.id) {
-          <app-guest-card [guest]="guest" />
+          @if (gameStore.availableActions().has(guest.id)) {
+            <button class="action-card-button" (click)="gameStore.useAction(guest.id)" [attr.aria-label]="actionLabel(guest)">
+              <app-guest-card [guest]="guest" />
+            </button>
+          } @else {
+            <app-guest-card [guest]="guest" />
+          }
         }
         @for (i of emptySlotArray(); track i) {
           <div class="card-shadow" aria-hidden="true"></div>

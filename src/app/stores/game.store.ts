@@ -2,9 +2,9 @@ import { computed } from '@angular/core';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 import { GamePhase, GameState } from '../models';
 import { ChoiceOption, ChoiceRequest, EffectContext, GameEffect, GameStateView, QueueEntry } from '../models/effect-context';
-import { admitGuest, createGuest, createGuestIdSource, Guest, GuestType, WINNING_STAR_COUNT } from '../models/guest.model';
+import { admitGuest, createGuest, createGuestIdSource, Guest, GuestType, shuffleGuests, WINNING_STAR_COUNT } from '../models/guest.model';
 import { DEFAULT_GAME_SETUP, GameSetup, validateGameSetup } from '../models/game-setup';
-import { getGuestType, guestTypeLabel } from '../models/guest-type-registry';
+import { getGuestType, guestTypeAction, guestTypeLabel } from '../models/guest-type-registry';
 import { MAX_MONEY, MAX_POPULARITY } from '../models/game-state.interface';
 import { runEffect } from '../models/action-kinds';
 import type { Trigger } from '../models/effect-definition';
@@ -49,6 +49,12 @@ class EffectContextImpl implements EffectContext {
   getMoney(): number { return this._money; }
   setMoney(value: number): void { this._money = value; }
   getHouseCapacity(): number { return this._houseCapacity; }
+
+  shuffle(guests: readonly Guest[]): Guest[] {
+    const copy = [...guests];
+    shuffleGuests(copy);
+    return copy;
+  }
 
   updateGuest(guest: Guest, updater: (g: Guest) => Guest): Guest {
     const updated = { ...updater(guest), id: guest.id };
@@ -290,7 +296,16 @@ export const GameStore = signalStore(
 
     isHouseFull: computed(() =>
       store.party().length >= store.houseCapacity()
-    )
+    ),
+
+    // Ids of the party guests whose action the player can use now: an unused action, during
+    // a party that isn't waiting on a choice (including ban selection), shut down or won.
+    availableActions: computed((): ReadonlySet<string> => {
+      const blocked = store.currentPhase() !== GamePhase.PARTY || store.isAwaitingChoice()
+        || store.isPartyShutdown() || store.isOverflowShutdown() || store.isVictory();
+      if (blocked) return new Set();
+      return new Set(store.party().filter(g => !g.actionUsed && guestTypeAction(g.type)).map(g => g.id));
+    })
   })),
   
   withMethods((store) => {
@@ -302,12 +317,16 @@ export const GameStore = signalStore(
 
 
     // Private method to shuffle deck using Fisher-Yates algorithm
-    const shuffleDeck = (deck: Guest[]): void => {
-      for (let i = deck.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [deck[i], deck[j]] = [deck[j], deck[i]];
-      }
-    };
+    const shuffleDeck = (deck: Guest[]): void => shuffleGuests(deck);
+
+    // Makes every guest's action unused again. Applied to the deck and discard as each party
+    // ends, so between parties every action is unused.
+    const resetActions = (guests: Guest[]): Guest[] =>
+      guests.map(g => {
+        if (g.actionUsed === undefined) return g;
+        const { actionUsed: _, ...rest } = g;
+        return rest;
+      });
     // Private method to return all guests from party to the bottom of the deck
     const returnGuestsToDeck = (): void => {
       const party = store.party();
@@ -450,8 +469,8 @@ export const GameStore = signalStore(
       shuffleDeck(updatedDeck);
 
       patchState(store, {
-        discard: [banned],
-        deck: updatedDeck,
+        discard: resetActions([banned]),
+        deck: resetActions(updatedDeck),
         bustPartySnapshot: [],
         currentTurn: store.currentTurn() + 1,
         currentPhase: GamePhase.BUY
@@ -613,7 +632,7 @@ export const GameStore = signalStore(
           shuffleDeck(finalDeck);
 
           patchState(store, {
-            deck: finalDeck,
+            deck: resetActions(finalDeck),
             party: [],
             discard: [],
           });
@@ -667,7 +686,8 @@ export const GameStore = signalStore(
           shuffleDeck(updatedDeck);
 
           patchState(store, {
-            deck: updatedDeck,
+            deck: resetActions(updatedDeck),
+            discard: resetActions(store.discard()),
             isPartyShutdown: false,
             isOverflowShutdown: false,
             bustPartySnapshot: [],
@@ -691,6 +711,15 @@ export const GameStore = signalStore(
 
       selectChoiceOption,
       confirmChoice,
+
+      // Uses a party guest's action: marks it used, then resolves it through the effect
+      // queue like any other effect. Does nothing unless the action is available now.
+      useAction(guestId: string): void {
+        if (!store.availableActions().has(guestId)) return;
+        const guest = { ...store.party().find(g => g.id === guestId)!, actionUsed: true };
+        patchState(store, { party: store.party().map(g => (g.id === guestId ? guest : g)) });
+        resolveEffects((ctx) => runEffect(ctx, guest, guestTypeAction(guest.type)!));
+      },
 
       purchaseGuest(type: GuestType): PurchaseResult {
         if (store.isAwaitingChoice()) {
